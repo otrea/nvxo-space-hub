@@ -14,16 +14,262 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      calls: {
+        Row: {
+          call_type: string
+          caller_avatar: string
+          caller_name: string
+          created_at: string
+          duration: string | null
+          id: string
+          participants: string[] | null
+          receiver_avatar: string
+          receiver_name: string
+          room_name: string | null
+          status: string
+        }
+        Insert: {
+          call_type?: string
+          caller_avatar: string
+          caller_name: string
+          created_at?: string
+          duration?: string | null
+          id?: string
+          participants?: string[] | null
+          receiver_avatar: string
+          receiver_name: string
+          room_name?: string | null
+          status?: string
+        }
+        Update: {
+          call_type?: string
+          caller_avatar?: string
+          caller_name?: string
+          created_at?: string
+          duration?: string | null
+          id?: string
+          participants?: string[] | null
+          receiver_avatar?: string
+          receiver_name?: string
+          room_name?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          content: string
+          created_at: string
+          dm_id: string | null
+          file_name: string | null
+          file_url: string | null
+          id: string
+          is_pinned: boolean | null
+          room_id: string | null
+          sender_avatar: string
+          sender_id: string
+          sender_name: string
+          type: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          dm_id?: string | null
+          file_name?: string | null
+          file_url?: string | null
+          id?: string
+          is_pinned?: boolean | null
+          room_id?: string | null
+          sender_avatar: string
+          sender_id: string
+          sender_name: string
+          type?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          dm_id?: string | null
+          file_name?: string | null
+          file_url?: string | null
+          id?: string
+          is_pinned?: boolean | null
+          room_id?: string | null
+          sender_avatar?: string
+          sender_id?: string
+          sender_name?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_color: string
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          initials: string
+          last_seen: string | null
+          role: string
+          status: string
+          status_message: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_color?: string
+          created_at?: string
+          display_name: string
+          email: string
+          id?: string
+          initials: string
+          last_seen?: string | null
+          role?: string
+          status?: string
+          status_message?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_color?: string
+          created_at?: string
+          display_name?: string
+          email?: string
+          id?: string
+          initials?: string
+          last_seen?: string | null
+          role?: string
+          status?: string
+          status_message?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      rooms: {
+        Row: {
+          active_users: number | null
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          members: string[] | null
+          name: string
+          pinned_messages: string[] | null
+          updated_at: string
+        }
+        Insert: {
+          active_users?: number | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          members?: string[] | null
+          name: string
+          pinned_messages?: string[] | null
+          updated_at?: string
+        }
+        Update: {
+          active_users?: number | null
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          members?: string[] | null
+          name?: string
+          pinned_messages?: string[] | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      shared_files: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          room_id: string | null
+          room_name: string
+          shared_by: string
+          shared_by_avatar: string
+          size: string
+          type: string
+          url: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          room_id?: string | null
+          room_name: string
+          shared_by: string
+          shared_by_avatar: string
+          size: string
+          type?: string
+          url: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          room_id?: string | null
+          room_name?: string
+          shared_by?: string
+          shared_by_avatar?: string
+          size?: string
+          type?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shared_files_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "superadmin" | "admin" | "member"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +396,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["superadmin", "admin", "member"],
+    },
   },
 } as const
