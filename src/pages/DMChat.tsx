@@ -140,5 +140,6 @@ export default function DMChat() {
         <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
+    </>
   );
 }
