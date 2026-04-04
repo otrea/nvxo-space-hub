@@ -50,13 +50,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 onClick={() => navigate(tab.path)}
                 className="flex flex-col items-center gap-0.5 relative px-3 py-1"
               >
-                {active && (
-                  <motion.div
-                    layoutId="nav-indicator"
-                    className="absolute -top-[1px] left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-full bg-secondary"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
-                )}
                 <tab.icon
                   size={20}
                   className={active ? 'text-secondary' : 'text-muted-foreground'}

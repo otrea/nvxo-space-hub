@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { sharedFiles, getRelativeTime, FileType } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { FileText, Image, Video, File, Download } from 'lucide-react';
+import { FileText, Image, Video, File, Download, Search, X } from 'lucide-react';
 
 const filters: { label: string; value: FileType | 'all' }[] = [
   { label: 'All', value: 'all' },
@@ -22,11 +22,23 @@ const fileIcon = (type: FileType) => {
 
 export default function Files() {
   const [filter, setFilter] = useState<FileType | 'all'>('all');
-  const filtered = filter === 'all' ? sharedFiles : sharedFiles.filter(f => f.type === filter);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filtered = sharedFiles
+    .filter(f => filter === 'all' || f.type === filter)
+    .filter(f => !searchQuery || f.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <div className="px-4 pb-4">
       <h2 className="text-lg font-bold text-foreground mb-3">Files</h2>
+
+      {/* Search */}
+      <input
+        value={searchQuery}
+        onChange={e => setSearchQuery(e.target.value)}
+        placeholder="Search files..."
+        className="w-full bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none mb-3"
+      />
 
       {/* Filter pills */}
       <div className="flex gap-2 mb-4 overflow-x-auto scrollbar-hide">
@@ -62,6 +74,9 @@ export default function Files() {
             <button className="text-muted-foreground p-2"><Download size={16} /></button>
           </div>
         ))}
+        {filtered.length === 0 && (
+          <p className="text-sm text-muted-foreground text-center py-4">No files found</p>
+        )}
       </div>
     </div>
   );
