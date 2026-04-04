@@ -10,6 +10,8 @@ import DMChat from "@/pages/DMChat";
 import Files from "@/pages/Files";
 import Calls from "@/pages/Calls";
 import Profile from "@/pages/Profile";
+import SettingsPage from "@/pages/Settings";
+import TeamManagement from "@/pages/TeamManagement";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -27,6 +29,8 @@ const App = () => (
           <Route path="/files" element={<AppLayout><Files /></AppLayout>} />
           <Route path="/calls" element={<AppLayout><Calls /></AppLayout>} />
           <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
+          <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
+          <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
