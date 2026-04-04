@@ -26,10 +26,39 @@ function isHexColor(color: string) {
   return color.startsWith('#');
 }
 
+/** Convert hex to relative luminance (0 = black, 1 = white) */
+function getLuminance(hex: string): number {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+/** Known Tailwind avatar classes mapped to approximate hex for luminance check */
+const CLASS_TO_HEX: Record<string, string> = {
+  'bg-avatar-pink': '#FF3D8F',
+  'bg-avatar-purple': '#9B59D0',
+  'bg-avatar-yellow': '#FFD600',
+  'bg-avatar-cyan': '#00D4FF',
+};
+
+function resolveHex(colorClass: string): string | null {
+  if (isHexColor(colorClass)) return colorClass;
+  return CLASS_TO_HEX[colorClass] ?? null;
+}
+
 export default function AvatarCircle({ initials, colorClass, size = 'md', status, showStatus = true }: AvatarCircleProps) {
   const isCustomHex = isHexColor(colorClass);
-  // For yellow-ish colors, use dark text
-  const textColor = colorClass === 'bg-avatar-yellow' ? 'text-secondary-foreground' : 'text-primary-foreground';
+  const hex = resolveHex(colorClass);
+  const luminance = hex ? getLuminance(hex) : 0.3;
+
+  // Dark text on light backgrounds, white text on dark backgrounds
+  const textColor = luminance > 0.4 ? 'text-[#0A0B0F]' : 'text-white';
+
+  // If the color is very dark or very light, add a visible ring so it doesn't blend with bg
+  const needsOutline = luminance > 0.85 || luminance < 0.08;
+  const outlineClass = needsOutline ? 'ring-1 ring-muted-foreground/30' : '';
 
   const style = isCustomHex ? { backgroundColor: colorClass } : undefined;
   const bgClass = isCustomHex ? '' : colorClass;
@@ -37,7 +66,7 @@ export default function AvatarCircle({ initials, colorClass, size = 'md', status
   return (
     <div className="relative inline-flex shrink-0">
       <div
-        className={`${sizeMap[size]} ${bgClass} ${textColor} rounded-full flex items-center justify-center font-bold`}
+        className={`${sizeMap[size]} ${bgClass} ${textColor} ${outlineClass} rounded-full flex items-center justify-center font-bold`}
         style={style}
       >
         {initials}
