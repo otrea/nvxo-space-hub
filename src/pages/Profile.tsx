@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { teamMembers, currentUser } from '@/data/mockData';
+import { currentUser, UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { UserStatus } from '@/data/mockData';
-import { Settings, Users, ChevronRight } from 'lucide-react';
+import { Settings, Users, ChevronRight, Pencil, Check, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const statusOptions: { value: UserStatus; label: string; dot: string }[] = [
@@ -15,9 +14,17 @@ const statusOptions: { value: UserStatus; label: string; dot: string }[] = [
 export default function Profile() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<UserStatus>(currentUser.status);
-  const [statusMessage, setStatusMessage] = useState(currentUser.statusMessage);
+  const [jobTitle, setJobTitle] = useState(currentUser.role);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(currentUser.role);
 
-  const isSuperadmin = currentUser.appRole === 'superadmin';
+  const canManageTeam = currentUser.appRole === 'superadmin' || currentUser.appRole === 'admin';
+
+  const saveTitle = () => {
+    setJobTitle(titleDraft);
+    currentUser.role = titleDraft;
+    setEditingTitle(false);
+  };
 
   return (
     <div className="px-4 pb-4">
@@ -26,7 +33,30 @@ export default function Profile() {
         <AvatarCircle initials={currentUser.initials} colorClass={currentUser.avatarColor} size="xl" status={status} />
         <div className="text-center">
           <h2 className="text-xl font-bold text-foreground">{currentUser.name}</h2>
-          <p className="text-sm text-muted-foreground">{currentUser.role}</p>
+
+          {/* Editable job title */}
+          {editingTitle ? (
+            <div className="flex items-center gap-1.5 mt-1 justify-center">
+              <input
+                autoFocus
+                value={titleDraft}
+                onChange={e => setTitleDraft(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && saveTitle()}
+                className="bg-muted rounded-lg px-3 py-1 text-sm text-foreground outline-none w-48 text-center"
+              />
+              <button onClick={saveTitle} className="text-secondary"><Check size={16} /></button>
+              <button onClick={() => { setEditingTitle(false); setTitleDraft(jobTitle); }} className="text-muted-foreground"><X size={16} /></button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setEditingTitle(true)}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mx-auto mt-0.5"
+            >
+              {jobTitle}
+              <Pencil size={12} />
+            </button>
+          )}
+
           <p className="text-xs text-muted-foreground mt-1">{currentUser.email}</p>
           <span className="inline-block mt-1.5 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">
             {currentUser.appRole}
@@ -65,7 +95,7 @@ export default function Profile() {
             <ChevronRight size={16} className="text-muted-foreground" />
           </button>
 
-          {isSuperadmin && (
+          {canManageTeam && (
             <button
               onClick={() => navigate('/team-management')}
               className="flex items-center justify-between w-full px-4 py-3"

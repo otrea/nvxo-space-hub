@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { currentUser, UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, X, Eye, EyeOff } from 'lucide-react';
+import { useTheme } from '@/hooks/useTheme';
 
 const statusOptions: { value: UserStatus; label: string; dot: string }[] = [
   { value: 'online', label: 'Online', dot: 'bg-status-online' },
@@ -11,22 +12,30 @@ const statusOptions: { value: UserStatus; label: string; dot: string }[] = [
   { value: 'invisible', label: 'Invisible', dot: 'bg-status-offline' },
 ];
 
-const avatarColorOptions = [
-  { value: 'bg-avatar-pink', hex: '#FF3D8F' },
-  { value: 'bg-avatar-purple', hex: '#9B59D0' },
-  { value: 'bg-avatar-yellow', hex: '#FFD600' },
-  { value: 'bg-avatar-cyan', hex: '#00D4FF' },
+const PRESET_COLORS = [
+  '#FF3D8F', '#9B59D0', '#FFD600', '#00D4FF',
+  '#0066FF', '#58F9B0', '#FF6B35', '#E74C3C',
+  '#8E44AD', '#2ECC71', '#F39C12', '#1ABC9C',
 ];
 
 const fontSizes = ['Small', 'Medium', 'Large'] as const;
 const densities = ['Compact', 'Comfortable'] as const;
+const themeOptions = [
+  { value: 'dark' as const, label: '🌙 Night' },
+  { value: 'light' as const, label: '☀️ Day' },
+  { value: 'system' as const, label: '📱 System' },
+];
 
 export default function SettingsPage() {
   const navigate = useNavigate();
+  const { theme, setTheme } = useTheme();
 
   // Account
   const [displayName, setDisplayName] = useState(currentUser.name);
   const [avatarColor, setAvatarColor] = useState(currentUser.avatarColor);
+  const [customHex, setCustomHex] = useState(
+    currentUser.avatarColor.startsWith('#') ? currentUser.avatarColor : '#FF3D8F'
+  );
 
   // Status
   const [status, setStatus] = useState<UserStatus>(currentUser.status);
@@ -52,6 +61,18 @@ export default function SettingsPage() {
 
   const initials = displayName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
+  const handleColorSelect = (color: string) => {
+    setAvatarColor(color);
+    currentUser.avatarColor = color;
+  };
+
+  const handleCustomHex = (hex: string) => {
+    setCustomHex(hex);
+    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+      handleColorSelect(hex);
+    }
+  };
+
   const Toggle = ({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) => (
     <button onClick={() => onChange(!value)} className="shrink-0">
       <div className={`w-10 h-6 rounded-full transition-colors flex items-center px-0.5 ${value ? 'bg-secondary' : 'bg-muted'}`}>
@@ -73,18 +94,35 @@ export default function SettingsPage() {
         <section className="bg-card rounded-xl p-4 space-y-4">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Account</h3>
 
-          {/* Avatar preview */}
-          <div className="flex items-center gap-4">
+          {/* Avatar preview + color picker */}
+          <div className="flex items-start gap-4">
             <AvatarCircle initials={initials} colorClass={avatarColor} size="xl" showStatus={false} />
-            <div className="flex gap-2">
-              {avatarColorOptions.map(c => (
-                <button
-                  key={c.value}
-                  onClick={() => setAvatarColor(c.value)}
-                  className={`w-8 h-8 rounded-full transition-all ${avatarColor === c.value ? 'ring-2 ring-secondary ring-offset-2 ring-offset-background' : ''}`}
-                  style={{ backgroundColor: c.hex }}
+            <div className="flex-1 space-y-2">
+              <div className="grid grid-cols-6 gap-2">
+                {PRESET_COLORS.map(c => (
+                  <button
+                    key={c}
+                    onClick={() => handleColorSelect(c)}
+                    className={`w-8 h-8 rounded-full transition-all ${avatarColor === c ? 'ring-2 ring-secondary ring-offset-2 ring-offset-background' : ''}`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={customHex}
+                  onChange={e => handleCustomHex(e.target.value)}
+                  className="w-8 h-8 rounded-lg border-0 cursor-pointer bg-transparent p-0"
                 />
-              ))}
+                <input
+                  value={customHex}
+                  onChange={e => handleCustomHex(e.target.value)}
+                  placeholder="#FF3D8F"
+                  maxLength={7}
+                  className="flex-1 bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground outline-none font-mono uppercase"
+                />
+              </div>
             </div>
           </div>
 
@@ -142,10 +180,7 @@ export default function SettingsPage() {
             />
           </div>
           {statusMessage && (
-            <button
-              onClick={() => setStatusMessage('')}
-              className="text-xs text-destructive font-medium"
-            >
+            <button onClick={() => setStatusMessage('')} className="text-xs text-destructive font-medium">
               Clear status
             </button>
           )}
@@ -171,6 +206,23 @@ export default function SettingsPage() {
         {/* APPEARANCE */}
         <section className="bg-card rounded-xl p-4 space-y-4">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Appearance</h3>
+
+          {/* Theme */}
+          <div>
+            <label className="text-xs text-muted-foreground mb-2 block">Theme</label>
+            <div className="flex gap-2">
+              {themeOptions.map(t => (
+                <button
+                  key={t.value}
+                  onClick={() => setTheme(t.value)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${theme === t.value ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div>
             <label className="text-xs text-muted-foreground mb-2 block">Font Size</label>
             <div className="flex gap-2">
