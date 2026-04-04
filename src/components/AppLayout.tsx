@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Home, MessageSquare, FolderOpen, Phone, User } from 'lucide-react';
-import { motion } from 'framer-motion';
+
 
 const tabs = [
   { path: '/', icon: Home, label: 'Lobby' },
@@ -29,8 +29,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 shrink-0">
         <h1 className="text-xl font-bold tracking-tight">
-          <span className="text-nvxo-blue">NVXO</span>
-          <span className="text-nvxo-green ml-1">Space</span>
+          <span className="text-foreground">NVXO</span>
+          <span className="text-nvxo-green ml-1">Spaces</span>
         </h1>
       </header>
 
@@ -50,13 +50,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 onClick={() => navigate(tab.path)}
                 className="flex flex-col items-center gap-0.5 relative px-3 py-1"
               >
-                {active && (
-                  <motion.div
-                    layoutId="nav-indicator"
-                    className="absolute -top-[1px] left-1/2 -translate-x-1/2 w-8 h-[3px] rounded-full bg-secondary"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
-                )}
                 <tab.icon
                   size={20}
                   className={active ? 'text-secondary' : 'text-muted-foreground'}
