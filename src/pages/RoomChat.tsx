@@ -123,6 +123,8 @@ export default function RoomChat() {
   const pinnedMsgs = messages.filter(m => m.is_pinned);
 
   return (
+    <>
+    {callActive && <CallRoom roomName={`room-${id}`} onLeave={() => setCallActive(false)} />}
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
