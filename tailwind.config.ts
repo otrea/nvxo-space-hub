@@ -28,9 +28,7 @@ export default {
         popover: { DEFAULT: "hsl(var(--popover))", foreground: "hsl(var(--popover-foreground))" },
         card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
         nvxo: {
-          blue: "hsl(var(--nvxo-blue))",
           green: "hsl(var(--nvxo-green))",
-          cyan: "hsl(var(--nvxo-cyan))",
           bg: "hsl(var(--nvxo-bg))",
           card: "hsl(var(--nvxo-card))",
         },

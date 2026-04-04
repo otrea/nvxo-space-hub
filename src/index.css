@@ -4,35 +4,33 @@
 
 @layer base {
   :root {
-    --background: 228 27% 5%;
+    --background: 230 14% 5%;
     --foreground: 0 0% 100%;
-    --card: 225 20% 9%;
+    --card: 240 10% 9%;
     --card-foreground: 0 0% 100%;
-    --popover: 225 20% 9%;
+    --popover: 240 10% 9%;
     --popover-foreground: 0 0% 100%;
-    --primary: 216 100% 50%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 156 93% 66%;
+    --primary-foreground: 230 14% 5%;
     --secondary: 156 93% 66%;
-    --secondary-foreground: 228 27% 5%;
-    --muted: 225 20% 12%;
-    --muted-foreground: 224 10% 57%;
-    --accent: 192 100% 50%;
-    --accent-foreground: 228 27% 5%;
+    --secondary-foreground: 230 14% 5%;
+    --muted: 240 6% 12%;
+    --muted-foreground: 220 5% 52%;
+    --accent: 156 93% 66%;
+    --accent-foreground: 230 14% 5%;
     --destructive: 0 100% 63%;
     --destructive-foreground: 0 0% 100%;
-    --border: 225 15% 16%;
-    --input: 225 15% 16%;
-    --ring: 216 100% 50%;
+    --border: 240 6% 15%;
+    --input: 240 6% 15%;
+    --ring: 156 93% 66%;
     --radius: 0.75rem;
 
-    --nvxo-blue: 216 100% 50%;
     --nvxo-green: 156 93% 66%;
-    --nvxo-cyan: 192 100% 50%;
-    --nvxo-bg: 228 27% 5%;
-    --nvxo-card: 225 20% 9%;
-    --nvxo-bubble-sent: 216 100% 50%;
-    --nvxo-bubble-received: 228 18% 13%;
-    --nvxo-muted-text: 224 10% 57%;
+    --nvxo-bg: 230 14% 5%;
+    --nvxo-card: 240 10% 9%;
+    --nvxo-bubble-sent: 156 93% 66%;
+    --nvxo-bubble-received: 240 8% 13%;
+    --nvxo-muted-text: 220 5% 52%;
 
     --avatar-pink: 338 100% 62%;
     --avatar-purple: 274 53% 58%;
@@ -42,36 +40,36 @@
     --status-online: 156 93% 66%;
     --status-busy: 35 90% 55%;
     --status-dnd: 0 100% 63%;
-    --status-offline: 224 10% 40%;
+    --status-offline: 220 5% 40%;
 
-    --nav-bg: 225 20% 9%;
-    --nav-border: 225 15% 16%;
+    --nav-bg: 240 10% 9%;
+    --nav-border: 240 6% 15%;
   }
 
   .light {
     --background: 220 20% 97%;
-    --foreground: 228 27% 5%;
+    --foreground: 230 14% 5%;
     --card: 0 0% 100%;
-    --card-foreground: 228 27% 5%;
+    --card-foreground: 230 14% 5%;
     --popover: 0 0% 100%;
-    --popover-foreground: 228 27% 5%;
-    --primary: 216 100% 50%;
-    --primary-foreground: 0 0% 100%;
+    --popover-foreground: 230 14% 5%;
+    --primary: 156 93% 66%;
+    --primary-foreground: 230 14% 5%;
     --secondary: 156 93% 66%;
-    --secondary-foreground: 228 27% 5%;
+    --secondary-foreground: 230 14% 5%;
     --muted: 220 14% 92%;
     --muted-foreground: 220 9% 46%;
-    --accent: 192 100% 50%;
-    --accent-foreground: 228 27% 5%;
+    --accent: 156 93% 66%;
+    --accent-foreground: 230 14% 5%;
     --destructive: 0 100% 63%;
     --destructive-foreground: 0 0% 100%;
     --border: 220 13% 88%;
     --input: 220 13% 88%;
-    --ring: 216 100% 50%;
+    --ring: 156 93% 66%;
 
     --nvxo-bg: 220 20% 97%;
     --nvxo-card: 0 0% 100%;
-    --nvxo-bubble-sent: 216 100% 50%;
+    --nvxo-bubble-sent: 156 93% 66%;
     --nvxo-bubble-received: 220 14% 92%;
     --nvxo-muted-text: 220 9% 46%;
 
@@ -92,9 +90,7 @@
 }
 
 @layer utilities {
-  .nvxo-blue { color: hsl(var(--nvxo-blue)); }
   .nvxo-green { color: hsl(var(--nvxo-green)); }
-  .bg-nvxo-blue { background-color: hsl(var(--nvxo-blue)); }
   .bg-nvxo-green { background-color: hsl(var(--nvxo-green)); }
   .bg-nvxo-card { background-color: hsl(var(--nvxo-card)); }
   .bg-nvxo-bg { background-color: hsl(var(--nvxo-bg)); }
