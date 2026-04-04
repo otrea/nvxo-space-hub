@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, Phone, Video, Send, Paperclip, Smile, Mic } from 'lucide-react';
+import CallRoom from '@/components/CallRoom';
 import { useState, useEffect, useRef } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
@@ -16,6 +17,7 @@ export default function DMChat() {
   const navigate = useNavigate();
   const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
+  const [callActive, setCallActive] = useState(false);
   const [partner, setPartner] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -77,6 +79,8 @@ export default function DMChat() {
   const isOnline = partner.is_online;
 
   return (
+    <>
+    {callActive && user && partnerId && <CallRoom roomName={`dm-${[user.id, partnerId].sort().join('-')}`} onLeave={() => setCallActive(false)} />}
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
@@ -94,8 +98,8 @@ export default function DMChat() {
             </span>
           )}
         </div>
-        <button disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
-        <button disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Video size={18} /></button>
+        <button onClick={() => setCallActive(true)} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
+        <button onClick={() => setCallActive(true)} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Video size={18} /></button>
       </div>
 
       {/* Messages */}
@@ -136,5 +140,6 @@ export default function DMChat() {
         <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
+    </>
   );
 }

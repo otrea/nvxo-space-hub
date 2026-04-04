@@ -2,7 +2,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { ArrowLeft, Phone, Pin, Send, Paperclip, Smile, Mic } from 'lucide-react';
+import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic } from 'lucide-react';
+import CallRoom from '@/components/CallRoom';
 import { useState, useEffect, useRef } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
@@ -12,6 +13,7 @@ export default function RoomChat() {
   const navigate = useNavigate();
   const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
+  const [callActive, setCallActive] = useState(false);
   const [room, setRoom] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<Map<string, Profile>>(new Map());
@@ -121,6 +123,8 @@ export default function RoomChat() {
   const pinnedMsgs = messages.filter(m => m.is_pinned);
 
   return (
+    <>
+    {callActive && <CallRoom roomName={`room-${id}`} onLeave={() => setCallActive(false)} />}
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
@@ -130,7 +134,8 @@ export default function RoomChat() {
           <h2 className="text-sm font-bold text-foreground">{room.name}</h2>
           <span className="text-[10px] text-muted-foreground">{(room.members || []).length} members</span>
         </div>
-        <button className="text-muted-foreground"><Phone size={18} /></button>
+        <button onClick={() => setCallActive(true)} className="text-muted-foreground hover:text-secondary"><Phone size={18} /></button>
+        <button onClick={() => setCallActive(true)} className="text-muted-foreground hover:text-secondary"><Video size={18} /></button>
       </div>
 
       {/* Pinned */}
@@ -183,5 +188,6 @@ export default function RoomChat() {
         <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
+    </>
   );
 }
