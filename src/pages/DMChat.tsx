@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, Phone, Video, Send, Paperclip, Smile, Mic } from 'lucide-react';
+import CallRoom from '@/components/CallRoom';
 import { useState, useEffect, useRef } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
