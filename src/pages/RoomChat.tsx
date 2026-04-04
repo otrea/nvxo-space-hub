@@ -13,6 +13,7 @@ export default function RoomChat() {
   const navigate = useNavigate();
   const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
+  const [callActive, setCallActive] = useState(false);
   const [room, setRoom] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<Map<string, Profile>>(new Map());
