@@ -20,6 +20,7 @@ const queryClient = new QueryClient();
 
 function AppRoutes() {
   const { user, loading } = useCurrentUser();
+  usePushNotifications(user?.id);
 
   if (loading) {
     return (
