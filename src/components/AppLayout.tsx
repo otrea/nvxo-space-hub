@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Home, MessageSquare, FolderOpen, Phone, User } from 'lucide-react';
-import { motion } from 'framer-motion';
+
 
 const tabs = [
   { path: '/', icon: Home, label: 'Lobby' },
