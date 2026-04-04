@@ -29,8 +29,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 shrink-0">
         <h1 className="text-xl font-bold tracking-tight">
-          <span className="text-nvxo-blue">NVXO</span>
-          <span className="text-nvxo-green ml-1">Space</span>
+          <span className="text-foreground">NVXO</span>
+          <span className="text-nvxo-green ml-1">Spaces</span>
         </h1>
       </header>
 
