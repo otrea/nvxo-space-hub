@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { teamMembers, currentUser, AppRole } from '@/data/mockData';
+import { supabase } from '@/integrations/supabase/client';
+import { type AppRole, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { useCurrentUser } from '@/hooks/useProfile';
+import { toast } from 'sonner';
 
 const allRoles: AppRole[] = ['member', 'admin', 'superadmin'];
 const roleBadgeColor: Record<AppRole, string> = {
@@ -14,35 +17,61 @@ const roleBadgeColor: Record<AppRole, string> = {
 function getAllowedRoles(currentRole: AppRole, targetRole: AppRole): AppRole[] {
   if (currentRole === 'superadmin') return allRoles;
   if (currentRole === 'admin') {
-    // Admin can only change members → admin/member. Cannot touch admins or superadmins.
     if (targetRole === 'member') return ['member', 'admin'];
-    return []; // cannot change admin or superadmin
+    return [];
   }
   return [];
 }
 
+interface MemberWithRole extends Profile {
+  appRole: AppRole;
+}
+
 export default function TeamManagement() {
   const navigate = useNavigate();
-  const [members, setMembers] = useState(teamMembers.map(m => ({ ...m })));
+  const { user, appRole } = useCurrentUser();
+  const [members, setMembers] = useState<MemberWithRole[]>([]);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
-  const canAccess = currentUser.appRole === 'superadmin' || currentUser.appRole === 'admin';
+  const canAccess = appRole === 'superadmin' || appRole === 'admin';
+
+  useEffect(() => {
+    const fetchMembers = async () => {
+      const { data: profiles } = await supabase.from('profiles').select('*').order('display_name');
+      const { data: roles } = await supabase.from('user_roles').select('*');
+
+      if (profiles && roles) {
+        const roleMap = new Map<string, AppRole>();
+        roles.forEach(r => roleMap.set(r.user_id, r.role as AppRole));
+
+        setMembers(profiles.map(p => ({
+          ...(p as unknown as Profile),
+          appRole: roleMap.get(p.user_id) || 'member',
+        })));
+      }
+    };
+    if (canAccess) fetchMembers();
+  }, [canAccess]);
 
   if (!canAccess) {
-    return (
-      <div className="px-4 py-8 text-center text-muted-foreground">
-        <p>You don't have permission to access this page.</p>
-      </div>
-    );
+    return <div className="px-4 py-8 text-center text-muted-foreground"><p>You don't have permission to access this page.</p></div>;
   }
 
-  const handleRoleChange = (memberId: string, newRole: AppRole) => {
-    setMembers(prev => prev.map(m =>
-      m.id === memberId ? { ...m, appRole: newRole } : m
-    ));
-    const member = teamMembers.find(m => m.id === memberId);
-    if (member) member.appRole = newRole;
+  const handleRoleChange = async (member: MemberWithRole, newRole: AppRole) => {
+    // Update in DB
+    const { error } = await supabase
+      .from('user_roles')
+      .update({ role: newRole } as any)
+      .eq('user_id', member.user_id);
+
+    if (error) {
+      // May need to insert if no row exists
+      await supabase.from('user_roles').insert({ user_id: member.user_id, role: newRole } as any);
+    }
+
+    setMembers(prev => prev.map(m => m.user_id === member.user_id ? { ...m, appRole: newRole } : m));
     setOpenDropdown(null);
+    toast.success(`${member.display_name} is now ${newRole}`);
   };
 
   return (
@@ -51,37 +80,27 @@ export default function TeamManagement() {
         <button onClick={() => navigate('/profile')} className="text-muted-foreground"><ArrowLeft size={20} /></button>
         <h2 className="text-lg font-bold text-foreground">Manage Team</h2>
       </div>
-
       <div className="space-y-2">
         {members.map(member => {
-          const allowed = getAllowedRoles(currentUser.appRole, member.appRole);
-          const canChange = allowed.length > 0 && member.id !== currentUser.id;
-
+          const allowed = getAllowedRoles(appRole, member.appRole);
+          const canChange = allowed.length > 0 && member.user_id !== user?.id;
           return (
             <div key={member.id} className="flex items-center gap-3 p-3 bg-card rounded-xl">
-              <AvatarCircle initials={member.initials} colorClass={member.avatarColor} status={member.status} />
+              <AvatarCircle initials={member.initials} colorClass={member.avatar_color} status={member.is_online ? (member.status as UserStatus) : 'offline'} />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{member.name}</p>
-                <p className="text-xs text-muted-foreground">{member.role}</p>
+                <p className="text-sm font-medium text-foreground truncate">{member.display_name}</p>
+                <p className="text-xs text-muted-foreground">{member.job_title || member.role}</p>
               </div>
               <div className="relative">
-                <button
-                  onClick={() => canChange && setOpenDropdown(openDropdown === member.id ? null : member.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider ${roleBadgeColor[member.appRole]} ${!canChange ? 'opacity-60 cursor-default' : ''}`}
-                >
-                  {member.appRole}
-                  {canChange && <ChevronDown size={12} />}
+                <button onClick={() => canChange && setOpenDropdown(openDropdown === member.id ? null : member.id)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider ${roleBadgeColor[member.appRole]} ${!canChange ? 'opacity-60 cursor-default' : ''}`}>
+                  {member.appRole}{canChange && <ChevronDown size={12} />}
                 </button>
                 {openDropdown === member.id && canChange && (
                   <div className="absolute right-0 top-full mt-1 z-20 bg-card border border-border rounded-lg shadow-lg overflow-hidden min-w-[120px]">
                     {allowed.map(role => (
-                      <button
-                        key={role}
-                        onClick={() => handleRoleChange(member.id, role)}
-                        className={`w-full text-left px-3 py-2 text-xs font-medium transition-colors hover:bg-muted ${member.appRole === role ? 'text-secondary' : 'text-foreground'}`}
-                      >
-                        {role}
-                      </button>
+                      <button key={role} onClick={() => handleRoleChange(member, role)}
+                        className={`w-full text-left px-3 py-2 text-xs font-medium transition-colors hover:bg-muted ${member.appRole === role ? 'text-secondary' : 'text-foreground'}`}>{role}</button>
                     ))}
                   </div>
                 )}

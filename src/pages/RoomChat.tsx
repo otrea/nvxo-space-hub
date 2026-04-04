@@ -1,20 +1,124 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { rooms, messages, teamMembers, getRelativeTime } from '@/data/mockData';
+import { supabase } from '@/integrations/supabase/client';
+import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, Phone, Pin, Send, Paperclip, Smile, Mic } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useCurrentUser } from '@/hooks/useProfile';
+import { toast } from 'sonner';
 
 export default function RoomChat() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
-  const room = rooms.find(r => r.id === id);
-  const roomMessages = messages.filter(m => m.roomId === id).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const pinnedMsgs = roomMessages.filter(m => m.isPinned);
+  const [room, setRoom] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<Map<string, Profile>>(new Map());
+  const [uploading, setUploading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  if (!room) return <div className="p-4 text-muted-foreground">Room not found</div>;
+  useEffect(() => {
+    if (!id) return;
+    // Fetch room
+    supabase.from('rooms').select('*').eq('id', id).single().then(({ data }) => {
+      if (data) setRoom(data);
+    });
+    // Fetch messages
+    const fetchMessages = async () => {
+      const { data } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('room_id', id)
+        .order('created_at', { ascending: true });
+      if (data) setMessages(data);
+    };
+    fetchMessages();
+    // Fetch profiles
+    supabase.from('profiles').select('*').then(({ data }) => {
+      if (data) {
+        const map = new Map<string, Profile>();
+        data.forEach(p => map.set(p.user_id, p as unknown as Profile));
+        setProfiles(map);
+      }
+    });
 
-  const getMember = (senderId: string) => teamMembers.find(m => m.id === senderId);
+    // Realtime subscription for new messages
+    const channel = supabase
+      .channel(`room-${id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${id}` }, (payload) => {
+        setMessages(prev => [...prev, payload.new]);
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [id]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages]);
+
+  const sendMessage = async () => {
+    if (!input.trim() || !user || !profile) return;
+    const { error } = await supabase.from('messages').insert({
+      room_id: id,
+      sender_id: user.id,
+      sender_name: profile.display_name,
+      sender_avatar: profile.avatar_color,
+      content: input.trim(),
+      type: 'text',
+    });
+    if (error) toast.error('Failed to send message');
+    setInput('');
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user || !profile) return;
+    setUploading(true);
+    try {
+      const path = `${user.id}/${Date.now()}-${file.name}`;
+      const { error: uploadError } = await supabase.storage.from('shared-files').upload(path, file);
+      if (uploadError) throw uploadError;
+      const { data: urlData } = supabase.storage.from('shared-files').getPublicUrl(path);
+
+      // Send as file message
+      await supabase.from('messages').insert({
+        room_id: id,
+        sender_id: user.id,
+        sender_name: profile.display_name,
+        sender_avatar: profile.avatar_color,
+        content: `📎 ${file.name}`,
+        type: 'file',
+        file_url: urlData.publicUrl,
+        file_name: file.name,
+      });
+
+      // Save to shared_files
+      await supabase.from('shared_files').insert({
+        name: file.name,
+        url: urlData.publicUrl,
+        type: file.type.startsWith('image') ? 'image' : 'document',
+        size: `${(file.size / 1024).toFixed(0)} KB`,
+        shared_by: profile.display_name,
+        shared_by_avatar: profile.avatar_color,
+        room_name: room?.name || '',
+        room_id: id,
+      });
+
+      toast.success('File uploaded');
+    } catch (err: any) {
+      toast.error(err.message || 'Upload failed');
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  if (!room) return <div className="p-4 text-muted-foreground">Loading...</div>;
+
+  const pinnedMsgs = messages.filter(m => m.is_pinned);
 
   return (
     <div className="flex flex-col h-full">
@@ -24,44 +128,39 @@ export default function RoomChat() {
         <span className="text-xl">{room.icon}</span>
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-bold text-foreground">{room.name}</h2>
-          <span className="text-[10px] text-muted-foreground">{room.members.length} members</span>
+          <span className="text-[10px] text-muted-foreground">{(room.members || []).length} members</span>
         </div>
         <button className="text-muted-foreground"><Phone size={18} /></button>
       </div>
 
-      {/* Active banner */}
-      {room.activeUsers > 0 && (
-        <div className="bg-secondary/10 border-b border-secondary/20 px-4 py-2 text-xs text-secondary font-medium">
-          🟢 {room.activeUsers} people here now — tap to start call
-        </div>
-      )}
-
       {/* Pinned */}
       {pinnedMsgs.length > 0 && (
         <div className="px-4 py-2 border-b border-border bg-muted/30">
-          <div className="flex items-center gap-1.5 text-[10px] text-secondary font-medium mb-1">
-            <Pin size={10} /> Pinned
-          </div>
+          <div className="flex items-center gap-1.5 text-[10px] text-secondary font-medium mb-1"><Pin size={10} /> Pinned</div>
           {pinnedMsgs.map(m => (
-            <p key={m.id} className="text-xs text-muted-foreground truncate">{m.senderName}: {m.content}</p>
+            <p key={m.id} className="text-xs text-muted-foreground truncate">{m.sender_name}: {m.content}</p>
           ))}
         </div>
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-        {roomMessages.map((msg) => {
-          const isSelf = msg.senderId === '1';
-          const member = getMember(msg.senderId);
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        {messages.map((msg) => {
+          const isSelf = msg.sender_id === user?.id;
+          const member = profiles.get(msg.sender_id);
           return (
             <div key={msg.id} className={`flex gap-2 ${isSelf ? 'justify-end' : 'justify-start'}`}>
               {!isSelf && member && (
-                <AvatarCircle initials={member.initials} colorClass={member.avatarColor} size="sm" showStatus={false} />
+                <AvatarCircle initials={member.initials} colorClass={member.avatar_color} size="sm" showStatus={false} />
               )}
               <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
-                {!isSelf && <p className="text-[10px] text-nvxo-green font-medium mb-0.5">{msg.senderName}</p>}
-                <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
-                <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.createdAt)}</p>
+                {!isSelf && <p className="text-[10px] text-nvxo-green font-medium mb-0.5">{msg.sender_name}</p>}
+                {msg.type === 'file' && msg.file_url ? (
+                  <a href={msg.file_url} target="_blank" rel="noopener noreferrer" className={`text-sm underline ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</a>
+                ) : (
+                  <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
+                )}
+                <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.created_at)}</p>
               </div>
             </div>
           );
@@ -70,16 +169,18 @@ export default function RoomChat() {
 
       {/* Input */}
       <div className="flex items-center gap-2 px-3 py-2 border-t border-border shrink-0 bg-card">
-        <button className="text-muted-foreground p-1"><Paperclip size={18} /></button>
+        <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
+        <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="text-muted-foreground p-1"><Paperclip size={18} /></button>
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && sendMessage()}
           placeholder="Message..."
           className="flex-1 bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none"
         />
         <button className="text-muted-foreground p-1"><Smile size={18} /></button>
         <button className="text-muted-foreground p-1"><Mic size={18} /></button>
-        <button className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
+        <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
   );

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { currentUser, UserStatus } from '@/data/mockData';
+import { supabase } from '@/integrations/supabase/client';
+import { type UserStatus, getInitials } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, X, Eye, EyeOff } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
+import { useCurrentUser } from '@/hooks/useProfile';
+import { toast } from 'sonner';
 
 const statusOptions: { value: UserStatus; label: string; dot: string }[] = [
   { value: 'online', label: 'Online', dot: 'bg-status-online' },
@@ -29,48 +32,74 @@ const themeOptions = [
 export default function SettingsPage() {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const { user, profile, signOut, refreshProfile } = useCurrentUser();
 
-  // Account
-  const [displayName, setDisplayName] = useState(currentUser.name);
-  const [avatarColor, setAvatarColor] = useState(currentUser.avatarColor);
+  const [displayName, setDisplayName] = useState(profile?.display_name || '');
+  const [avatarColor, setAvatarColor] = useState(profile?.avatar_color || '#FF3D8F');
   const [customHex, setCustomHex] = useState(
-    currentUser.avatarColor.startsWith('#') ? currentUser.avatarColor : '#FF3D8F'
+    (profile?.avatar_color || '').startsWith('#') ? (profile?.avatar_color || '#FF3D8F') : '#FF3D8F'
   );
 
-  // Status
-  const [status, setStatus] = useState<UserStatus>(currentUser.status);
-  const [statusMessage, setStatusMessage] = useState(currentUser.statusMessage);
+  const [status, setStatus] = useState<UserStatus>((profile?.status as UserStatus) || 'online');
+  const [statusMessage, setStatusMessage] = useState(profile?.status_message || '');
 
-  // Notifications
   const [notifDM, setNotifDM] = useState(true);
   const [notifMentions, setNotifMentions] = useState(true);
   const [notifCalls, setNotifCalls] = useState(true);
   const [notifMissed, setNotifMissed] = useState(true);
   const [notifPush, setNotifPush] = useState(true);
 
-  // Appearance
   const [fontSize, setFontSize] = useState<typeof fontSizes[number]>('Medium');
   const [density, setDensity] = useState<typeof densities[number]>('Comfortable');
 
-  // Password modal
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPw, setShowNewPw] = useState(false);
 
-  const initials = displayName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+  const initials = getInitials(displayName || 'U');
 
-  const handleColorSelect = (color: string) => {
+  const handleColorSelect = async (color: string) => {
     setAvatarColor(color);
-    currentUser.avatarColor = color;
+    if (user) {
+      await supabase.from('profiles').update({ avatar_color: color } as any).eq('user_id', user.id);
+    }
   };
 
   const handleCustomHex = (hex: string) => {
     setCustomHex(hex);
-    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
-      handleColorSelect(hex);
-    }
+    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) handleColorSelect(hex);
+  };
+
+  const saveDisplayName = async () => {
+    if (!user || !displayName.trim()) return;
+    await supabase.from('profiles').update({
+      display_name: displayName.trim(),
+      initials: getInitials(displayName.trim()),
+    } as any).eq('user_id', user.id);
+    await refreshProfile();
+    toast.success('Name updated');
+  };
+
+  const updateStatus = async (s: UserStatus) => {
+    setStatus(s);
+    if (user) await supabase.from('profiles').update({ status: s } as any).eq('user_id', user.id);
+  };
+
+  const saveStatusMessage = async () => {
+    if (user) await supabase.from('profiles').update({ status_message: statusMessage } as any).eq('user_id', user.id);
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+  };
+
+  const handlePasswordChange = async () => {
+    if (newPassword !== confirmPassword) { toast.error('Passwords do not match'); return; }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) toast.error(error.message);
+    else { toast.success('Password updated'); setPasswordModalOpen(false); }
   };
 
   const Toggle = ({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) => (
@@ -83,87 +112,52 @@ export default function SettingsPage() {
 
   return (
     <div className="px-4 pb-8">
-      {/* Header */}
       <div className="flex items-center gap-3 py-2 mb-4">
         <button onClick={() => navigate('/profile')} className="text-muted-foreground"><ArrowLeft size={20} /></button>
         <h2 className="text-lg font-bold text-foreground">Settings</h2>
       </div>
 
       <div className="space-y-6">
-        {/* ACCOUNT SETTINGS */}
+        {/* ACCOUNT */}
         <section className="bg-card rounded-xl p-4 space-y-4">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Account</h3>
-
-          {/* Avatar preview + color picker */}
           <div className="flex items-start gap-4">
             <AvatarCircle initials={initials} colorClass={avatarColor} size="xl" showStatus={false} />
             <div className="flex-1 space-y-2">
               <div className="grid grid-cols-6 gap-2">
                 {PRESET_COLORS.map(c => (
-                  <button
-                    key={c}
-                    onClick={() => handleColorSelect(c)}
+                  <button key={c} onClick={() => handleColorSelect(c)}
                     className={`w-8 h-8 rounded-full transition-all ${avatarColor === c ? 'ring-2 ring-secondary ring-offset-2 ring-offset-background' : ''}`}
-                    style={{ backgroundColor: c }}
-                  />
+                    style={{ backgroundColor: c }} />
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={customHex}
-                  onChange={e => handleCustomHex(e.target.value)}
-                  className="w-8 h-8 rounded-lg border-0 cursor-pointer bg-transparent p-0"
-                />
-                <input
-                  value={customHex}
-                  onChange={e => handleCustomHex(e.target.value)}
-                  placeholder="#FF3D8F"
-                  maxLength={7}
-                  className="flex-1 bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground outline-none font-mono uppercase"
-                />
+                <input type="color" value={customHex} onChange={e => handleCustomHex(e.target.value)} className="w-8 h-8 rounded-lg border-0 cursor-pointer bg-transparent p-0" />
+                <input value={customHex} onChange={e => handleCustomHex(e.target.value)} placeholder="#FF3D8F" maxLength={7}
+                  className="flex-1 bg-muted rounded-lg px-3 py-1.5 text-xs text-foreground outline-none font-mono uppercase" />
               </div>
             </div>
           </div>
-
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Display Name</label>
-            <input
-              value={displayName}
-              onChange={e => setDisplayName(e.target.value)}
-              className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none"
-            />
+            <input value={displayName} onChange={e => setDisplayName(e.target.value)} onBlur={saveDisplayName}
+              className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none" />
           </div>
-
           <div>
             <label className="text-xs text-muted-foreground mb-1 block">Email</label>
-            <input
-              value={currentUser.email}
-              readOnly
-              className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-muted-foreground outline-none cursor-not-allowed"
-            />
+            <input value={profile?.email || ''} readOnly className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-muted-foreground outline-none cursor-not-allowed" />
           </div>
-
-          <button
-            onClick={() => setPasswordModalOpen(true)}
-            className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground text-left"
-          >
-            Change Password
-          </button>
+          <button onClick={() => setPasswordModalOpen(true)} className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground text-left">Change Password</button>
         </section>
 
-        {/* STATUS & PRESENCE */}
+        {/* STATUS */}
         <section className="bg-card rounded-xl p-4 space-y-4">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status & Presence</h3>
           <div className="grid grid-cols-2 gap-2">
             {statusOptions.map(opt => (
-              <button
-                key={opt.value}
-                onClick={() => setStatus(opt.value)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${status === opt.value ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}
-              >
-                <span className={`w-2 h-2 rounded-full ${opt.dot}`} />
-                {opt.label}
+              <button key={opt.value} onClick={() => updateStatus(opt.value)}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${status === opt.value ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}>
+                <span className={`w-2 h-2 rounded-full ${opt.dot}`} />{opt.label}
               </button>
             ))}
           </div>
@@ -172,18 +166,12 @@ export default function SettingsPage() {
               <label className="text-xs text-muted-foreground">Custom Status</label>
               <span className="text-[10px] text-muted-foreground">{statusMessage.length}/60</span>
             </div>
-            <input
-              value={statusMessage}
-              onChange={e => e.target.value.length <= 60 && setStatusMessage(e.target.value)}
+            <input value={statusMessage} onChange={e => e.target.value.length <= 60 && setStatusMessage(e.target.value)}
+              onBlur={saveStatusMessage}
               placeholder="What are you working on?"
-              className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none"
-            />
+              className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none" />
           </div>
-          {statusMessage && (
-            <button onClick={() => setStatusMessage('')} className="text-xs text-destructive font-medium">
-              Clear status
-            </button>
-          )}
+          {statusMessage && <button onClick={() => { setStatusMessage(''); saveStatusMessage(); }} className="text-xs text-destructive font-medium">Clear status</button>}
         </section>
 
         {/* NOTIFICATIONS */}
@@ -206,34 +194,21 @@ export default function SettingsPage() {
         {/* APPEARANCE */}
         <section className="bg-card rounded-xl p-4 space-y-4">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Appearance</h3>
-
-          {/* Theme */}
           <div>
             <label className="text-xs text-muted-foreground mb-2 block">Theme</label>
             <div className="flex gap-2">
               {themeOptions.map(t => (
-                <button
-                  key={t.value}
-                  onClick={() => setTheme(t.value)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${theme === t.value ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}
-                >
-                  {t.label}
-                </button>
+                <button key={t.value} onClick={() => setTheme(t.value)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${theme === t.value ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}>{t.label}</button>
               ))}
             </div>
           </div>
-
           <div>
             <label className="text-xs text-muted-foreground mb-2 block">Font Size</label>
             <div className="flex gap-2">
               {fontSizes.map(s => (
-                <button
-                  key={s}
-                  onClick={() => setFontSize(s)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${fontSize === s ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}
-                >
-                  {s}
-                </button>
+                <button key={s} onClick={() => setFontSize(s)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${fontSize === s ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}>{s}</button>
               ))}
             </div>
           </div>
@@ -241,13 +216,8 @@ export default function SettingsPage() {
             <label className="text-xs text-muted-foreground mb-2 block">Message Density</label>
             <div className="flex gap-2">
               {densities.map(d => (
-                <button
-                  key={d}
-                  onClick={() => setDensity(d)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${density === d ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}
-                >
-                  {d}
-                </button>
+                <button key={d} onClick={() => setDensity(d)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${density === d ? 'bg-secondary/15 text-secondary ring-1 ring-secondary/30' : 'bg-muted text-muted-foreground'}`}>{d}</button>
               ))}
             </div>
           </div>
@@ -256,84 +226,39 @@ export default function SettingsPage() {
         {/* APP INFO */}
         <section className="bg-card rounded-xl p-4 space-y-3">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">App Info</h3>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">App Name</span>
-            <span className="text-foreground">NVXO Spaces</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Version</span>
-            <span className="text-foreground">1.0.0</span>
-          </div>
-          <button className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground font-medium mt-2">
-            Install App
-          </button>
+          <div className="flex justify-between text-sm"><span className="text-muted-foreground">App Name</span><span className="text-foreground">NVXO Spaces</span></div>
+          <div className="flex justify-between text-sm"><span className="text-muted-foreground">Version</span><span className="text-foreground">1.0.0</span></div>
+          <button className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground font-medium mt-2">Install App</button>
         </section>
 
-        {/* Sign out */}
-        <button className="w-full py-3 text-sm font-medium text-destructive">
-          Sign Out
-        </button>
+        <button onClick={handleSignOut} className="w-full py-3 text-sm font-medium text-destructive">Sign Out</button>
       </div>
 
       {/* Password Modal */}
       {passwordModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm"
-          onClick={() => setPasswordModalOpen(false)}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            className="w-full max-w-[380px] bg-card rounded-2xl p-6 space-y-4 mx-4"
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/60 backdrop-blur-sm" onClick={() => setPasswordModalOpen(false)}>
+          <div onClick={e => e.stopPropagation()} className="w-full max-w-[380px] bg-card rounded-2xl p-6 space-y-4 mx-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-foreground">Change Password</h3>
               <button onClick={() => setPasswordModalOpen(false)} className="text-muted-foreground"><X size={20} /></button>
             </div>
-
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Current Password</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={e => setCurrentPassword(e.target.value)}
-                className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none"
-              />
-            </div>
-
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">New Password</label>
               <div className="relative">
-                <input
-                  type={showNewPw ? 'text' : 'password'}
-                  value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)}
-                  className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none pr-10"
-                />
-                <button
-                  onClick={() => setShowNewPw(!showNewPw)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                >
+                <input type={showNewPw ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)}
+                  className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none pr-10" />
+                <button onClick={() => setShowNewPw(!showNewPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
-
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Confirm Password</label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={e => setConfirmPassword(e.target.value)}
-                className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none"
-              />
+              <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
+                className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground outline-none" />
             </div>
-
-            <button
-              disabled={!currentPassword || !newPassword || newPassword !== confirmPassword}
-              className="w-full bg-primary text-primary-foreground py-3 rounded-lg font-medium disabled:opacity-40"
-            >
-              Update Password
-            </button>
+            <button onClick={handlePasswordChange} disabled={!newPassword || newPassword !== confirmPassword}
+              className="w-full bg-primary text-primary-foreground py-3 rounded-lg font-medium disabled:opacity-40">Update Password</button>
           </div>
         </div>
       )}

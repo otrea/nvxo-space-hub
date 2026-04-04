@@ -117,6 +117,8 @@ export type Database = {
           email: string
           id: string
           initials: string
+          is_online: boolean
+          job_title: string
           last_seen: string | null
           role: string
           status: string
@@ -131,6 +133,8 @@ export type Database = {
           email: string
           id?: string
           initials: string
+          is_online?: boolean
+          job_title?: string
           last_seen?: string | null
           role?: string
           status?: string
@@ -145,6 +149,8 @@ export type Database = {
           email?: string
           id?: string
           initials?: string
+          is_online?: boolean
+          job_title?: string
           last_seen?: string | null
           role?: string
           status?: string
@@ -158,6 +164,7 @@ export type Database = {
         Row: {
           active_users: number | null
           created_at: string
+          created_by: string | null
           description: string | null
           icon: string | null
           id: string
@@ -169,6 +176,7 @@ export type Database = {
         Insert: {
           active_users?: number | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           icon?: string | null
           id?: string
@@ -180,6 +188,7 @@ export type Database = {
         Update: {
           active_users?: number | null
           created_at?: string
+          created_by?: string | null
           description?: string | null
           icon?: string | null
           id?: string

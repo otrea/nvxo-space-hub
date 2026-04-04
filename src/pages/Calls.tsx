@@ -1,6 +1,7 @@
-import { calls, getRelativeTime } from '@/data/mockData';
-import AvatarCircle from '@/components/AvatarCircle';
-import { Phone, Video, PhoneIncoming, PhoneMissed, PhoneOff } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { getRelativeTime } from '@/data/mockData';
+import { Phone, Video, PhoneIncoming, PhoneMissed } from 'lucide-react';
 
 const statusBadge = (status: string) => {
   switch (status) {
@@ -12,6 +13,14 @@ const statusBadge = (status: string) => {
 };
 
 export default function Calls() {
+  const [calls, setCalls] = useState<any[]>([]);
+
+  useEffect(() => {
+    supabase.from('calls').select('*').order('created_at', { ascending: false }).then(({ data }) => {
+      if (data) setCalls(data);
+    });
+  }, []);
+
   return (
     <div className="px-4 pb-4">
       <h2 className="text-lg font-bold text-foreground mb-3">Calls</h2>
@@ -20,23 +29,24 @@ export default function Calls() {
           <div key={call.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
             <div className="relative">
               <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
-                {call.callType === 'video' ? <Video size={18} className="text-secondary" /> : <Phone size={18} className="text-secondary" />}
+                {call.call_type === 'video' ? <Video size={18} className="text-secondary" /> : <Phone size={18} className="text-secondary" />}
               </div>
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-foreground">{call.callerName}</span>
+                <span className="text-sm font-medium text-foreground">{call.caller_name}</span>
                 <span className="text-muted-foreground text-xs">→</span>
-                <span className="text-sm text-muted-foreground">{call.receiverName}</span>
+                <span className="text-sm text-muted-foreground">{call.receiver_name}</span>
               </div>
               <div className="flex items-center gap-2 mt-0.5">
                 {statusBadge(call.status)}
                 {call.duration && <span className="text-[10px] text-muted-foreground">{call.duration}</span>}
-                <span className="text-[10px] text-muted-foreground">{getRelativeTime(call.createdAt)}</span>
+                <span className="text-[10px] text-muted-foreground">{getRelativeTime(call.created_at)}</span>
               </div>
             </div>
           </div>
         ))}
+        {calls.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No call history</p>}
       </div>
     </div>
   );
