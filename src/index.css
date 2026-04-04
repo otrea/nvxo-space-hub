@@ -43,6 +43,40 @@
     --status-busy: 35 90% 55%;
     --status-dnd: 0 100% 63%;
     --status-offline: 224 10% 40%;
+
+    --nav-bg: 225 20% 9%;
+    --nav-border: 225 15% 16%;
+  }
+
+  .light {
+    --background: 220 20% 97%;
+    --foreground: 228 27% 5%;
+    --card: 0 0% 100%;
+    --card-foreground: 228 27% 5%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 228 27% 5%;
+    --primary: 216 100% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 156 93% 66%;
+    --secondary-foreground: 228 27% 5%;
+    --muted: 220 14% 92%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 192 100% 50%;
+    --accent-foreground: 228 27% 5%;
+    --destructive: 0 100% 63%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 88%;
+    --input: 220 13% 88%;
+    --ring: 216 100% 50%;
+
+    --nvxo-bg: 220 20% 97%;
+    --nvxo-card: 0 0% 100%;
+    --nvxo-bubble-sent: 216 100% 50%;
+    --nvxo-bubble-received: 220 14% 92%;
+    --nvxo-muted-text: 220 9% 46%;
+
+    --nav-bg: 0 0% 100%;
+    --nav-border: 220 13% 88%;
   }
 }
 

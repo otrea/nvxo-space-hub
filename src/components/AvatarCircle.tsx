@@ -22,12 +22,24 @@ const dotSize = {
   xl: 'w-4 h-4 border-2',
 };
 
+function isHexColor(color: string) {
+  return color.startsWith('#');
+}
+
 export default function AvatarCircle({ initials, colorClass, size = 'md', status, showStatus = true }: AvatarCircleProps) {
+  const isCustomHex = isHexColor(colorClass);
+  // For yellow-ish colors, use dark text
   const textColor = colorClass === 'bg-avatar-yellow' ? 'text-secondary-foreground' : 'text-primary-foreground';
+
+  const style = isCustomHex ? { backgroundColor: colorClass } : undefined;
+  const bgClass = isCustomHex ? '' : colorClass;
 
   return (
     <div className="relative inline-flex shrink-0">
-      <div className={`${sizeMap[size]} ${colorClass} ${textColor} rounded-full flex items-center justify-center font-bold`}>
+      <div
+        className={`${sizeMap[size]} ${bgClass} ${textColor} rounded-full flex items-center justify-center font-bold`}
+        style={style}
+      >
         {initials}
       </div>
       {showStatus && status && status !== 'invisible' && (
