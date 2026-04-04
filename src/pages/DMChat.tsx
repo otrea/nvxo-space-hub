@@ -79,6 +79,8 @@ export default function DMChat() {
   const isOnline = partner.is_online;
 
   return (
+    <>
+    {callActive && user && partnerId && <CallRoom roomName={`dm-${[user.id, partnerId].sort().join('-')}`} onLeave={() => setCallActive(false)} />}
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
