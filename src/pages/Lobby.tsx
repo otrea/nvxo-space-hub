@@ -74,34 +74,6 @@ export default function Lobby() {
         </div>
       </section>
 
-      {/* Recent Conversations */}
-      <section>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Conversations</h2>
-        <div className="space-y-1">
-          {dmConversations.map((convo) => (
-            <button
-              key={convo.member.id}
-              onClick={() => navigate(`/dm/${convo.member.id}`)}
-              className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted/50 transition-colors"
-            >
-              <AvatarCircle initials={convo.member.initials} colorClass={convo.member.avatarColor} status={convo.member.status} />
-              <div className="flex-1 min-w-0 text-left">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-foreground">{convo.member.name}</span>
-                  <span className="text-[10px] text-muted-foreground">{getRelativeTime(convo.time)}</span>
-                </div>
-                <p className="text-xs text-muted-foreground truncate">{convo.lastMessage}</p>
-              </div>
-              {convo.unread > 0 && (
-                <span className="bg-secondary text-secondary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
-                  {convo.unread}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </section>
-
       {/* Recent Rooms */}
       <section>
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Rooms</h2>
@@ -129,6 +101,34 @@ export default function Lobby() {
             <Plus size={24} />
             <span className="text-[10px] mt-1">All Rooms</span>
           </button>
+        </div>
+      </section>
+
+      {/* Recent Conversations */}
+      <section>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Conversations</h2>
+        <div className="space-y-1">
+          {dmConversations.map((convo) => (
+            <button
+              key={convo.member.id}
+              onClick={() => navigate(`/dm/${convo.member.id}`)}
+              className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted/50 transition-colors"
+            >
+              <AvatarCircle initials={convo.member.initials} colorClass={convo.member.avatarColor} status={convo.member.status} />
+              <div className="flex-1 min-w-0 text-left">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">{convo.member.name}</span>
+                  <span className="text-[10px] text-muted-foreground">{getRelativeTime(convo.time)}</span>
+                </div>
+                <p className="text-xs text-muted-foreground truncate">{convo.lastMessage}</p>
+              </div>
+              {convo.unread > 0 && (
+                <span className="bg-secondary text-secondary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                  {convo.unread}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       </section>
 
