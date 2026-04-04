@@ -53,7 +53,7 @@ export default function DMChat() {
           return (
             <div key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
-                <p className="text-sm text-foreground">{msg.content}</p>
+                <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
                 <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.createdAt)}</p>
               </div>
             </div>
