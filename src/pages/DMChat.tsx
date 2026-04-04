@@ -17,6 +17,7 @@ export default function DMChat() {
   const navigate = useNavigate();
   const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
+  const [callActive, setCallActive] = useState(false);
   const [partner, setPartner] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
