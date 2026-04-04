@@ -2,12 +2,14 @@ export type UserStatus = 'online' | 'busy' | 'dnd' | 'invisible' | 'offline';
 export type CallStatus = 'completed' | 'missed' | 'ongoing';
 export type MessageType = 'text' | 'file' | 'image' | 'voice';
 export type FileType = 'image' | 'document' | 'video' | 'other';
+export type AppRole = 'superadmin' | 'admin' | 'member';
 
 export interface TeamMember {
   id: string;
   name: string;
   initials: string;
   role: string;
+  appRole: AppRole;
   status: UserStatus;
   statusMessage: string;
   lastSeen: Date;
@@ -74,16 +76,16 @@ function getInitials(name: string): string {
 }
 
 export const teamMembers: TeamMember[] = [
-  { id: '1', name: 'Jaroslav Blaha', initials: 'JB', role: 'CEO & Founder', status: 'online', statusMessage: '', lastSeen: new Date(), email: 'jaroslav@nvxo.com', avatarColor: AVATAR_COLORS[0] },
-  { id: '2', name: 'Marcus Chen', initials: 'MC', role: 'Head of Trading', status: 'busy', statusMessage: 'In client call until 3pm', lastSeen: new Date(), email: 'marcus@nvxo.com', avatarColor: AVATAR_COLORS[1] },
-  { id: '3', name: 'Sofia Petrova', initials: 'SP', role: 'Lead Developer', status: 'online', statusMessage: 'Shipping DEX v2', lastSeen: new Date(), email: 'sofia@nvxo.com', avatarColor: AVATAR_COLORS[2] },
-  { id: '4', name: 'Daniel Osei', initials: 'DO', role: 'Compliance Officer', status: 'dnd', statusMessage: 'Reviewing MiCA docs', lastSeen: new Date(Date.now() - 1800000), email: 'daniel@nvxo.com', avatarColor: AVATAR_COLORS[3] },
-  { id: '5', name: 'Anika Muller', initials: 'AM', role: 'Marketing Director', status: 'online', statusMessage: '', lastSeen: new Date(), email: 'anika@nvxo.com', avatarColor: AVATAR_COLORS[0] },
-  { id: '6', name: 'Raj Patel', initials: 'RP', role: 'CTO', status: 'offline', statusMessage: 'Back Monday', lastSeen: new Date(Date.now() - 86400000 * 2), email: 'raj@nvxo.com', avatarColor: AVATAR_COLORS[1] },
+  { id: '1', name: 'Jaroslav Blaha', initials: 'JB', role: 'CEO & Founder', appRole: 'superadmin', status: 'online', statusMessage: '', lastSeen: new Date(), email: 'jaroslav@nvxo.com', avatarColor: AVATAR_COLORS[0] },
+  { id: '2', name: 'Marcus Chen', initials: 'MC', role: 'Head of Trading', appRole: 'admin', status: 'busy', statusMessage: 'In client call until 3pm', lastSeen: new Date(), email: 'marcus@nvxo.com', avatarColor: AVATAR_COLORS[1] },
+  { id: '3', name: 'Sofia Petrova', initials: 'SP', role: 'Lead Developer', appRole: 'admin', status: 'online', statusMessage: 'Shipping DEX v2', lastSeen: new Date(), email: 'sofia@nvxo.com', avatarColor: AVATAR_COLORS[2] },
+  { id: '4', name: 'Daniel Osei', initials: 'DO', role: 'Compliance Officer', appRole: 'member', status: 'dnd', statusMessage: 'Reviewing MiCA docs', lastSeen: new Date(Date.now() - 1800000), email: 'daniel@nvxo.com', avatarColor: AVATAR_COLORS[3] },
+  { id: '5', name: 'Anika Muller', initials: 'AM', role: 'Marketing Director', appRole: 'member', status: 'online', statusMessage: '', lastSeen: new Date(), email: 'anika@nvxo.com', avatarColor: AVATAR_COLORS[0] },
+  { id: '6', name: 'Raj Patel', initials: 'RP', role: 'CTO', appRole: 'admin', status: 'offline', statusMessage: 'Back Monday', lastSeen: new Date(Date.now() - 86400000 * 2), email: 'raj@nvxo.com', avatarColor: AVATAR_COLORS[1] },
 ];
 
 export const rooms: Room[] = [
-  { id: 'r1', name: 'General', description: 'Company-wide announcements', icon: '🏢', members: ['1','2','3','4','5','6'], activeUsers: 3, pinnedMessages: ['Welcome to NVXO Space!'] },
+  { id: 'r1', name: 'General', description: 'Company-wide announcements', icon: '🏢', members: ['1','2','3','4','5','6'], activeUsers: 3, pinnedMessages: ['Welcome to NVXO Spaces!'] },
   { id: 'r2', name: 'Trading Desk', description: 'Live trading discussions', icon: '📈', members: ['1','2','3','6'], activeUsers: 2, pinnedMessages: [] },
   { id: 'r3', name: 'Dev Hub', description: 'Engineering updates', icon: '⚙️', members: ['3','6','1'], activeUsers: 1, pinnedMessages: ['Sprint goals pinned'] },
   { id: 'r4', name: 'Leadership', description: 'Executive discussions', icon: '🔑', members: ['1','2','6'], activeUsers: 0, pinnedMessages: [] },
@@ -122,6 +124,9 @@ export const calls: Call[] = [
   { id: 'c3', callerName: 'Anika Muller', callerAvatar: AVATAR_COLORS[0], receiverName: 'Jaroslav Blaha', receiverAvatar: AVATAR_COLORS[0], participants: ['5','1'], callType: 'voice', status: 'completed', duration: '8:42', createdAt: hours(5) },
   { id: 'c4', callerName: 'Marcus Chen', callerAvatar: AVATAR_COLORS[1], receiverName: 'Daniel Osei', receiverAvatar: AVATAR_COLORS[3], participants: ['2','4'], callType: 'video', status: 'missed', duration: '', createdAt: hours(8) },
 ];
+
+// Mutable store for current user (Jaroslav Blaha = superadmin)
+export const currentUser = teamMembers[0];
 
 export function getRelativeTime(date: Date): string {
   const now = new Date();

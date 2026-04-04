@@ -1,12 +1,9 @@
-import { rooms, teamMembers, messages, getRelativeTime } from '@/data/mockData';
+import { rooms, teamMembers, messages, getRelativeTime, currentUser } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Users, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import CreateRoomModal from '@/components/CreateRoomModal';
-
-// Mock current user role — swap to real auth later
-const currentUserRole: 'admin' | 'superadmin' | 'member' = 'admin';
 
 export default function Messages() {
   const navigate = useNavigate();
@@ -21,7 +18,7 @@ export default function Messages() {
     { member: teamMembers[4], lastMessage: 'Sent the brand kit to your email', time: messages[7].createdAt, unread: 1 },
   ];
 
-  const canCreateRoom = currentUserRole === 'admin' || currentUserRole === 'superadmin';
+  const canCreateRoom = currentUser.appRole === 'admin' || currentUser.appRole === 'superadmin';
 
   const filteredRooms = searchQuery
     ? rooms.filter(r => r.name.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -73,7 +70,6 @@ export default function Messages() {
 
       {activeTab === 'rooms' && (
         <div className="space-y-1">
-          {/* Search bar for rooms */}
           <div className="mb-3">
             <input
               value={searchQuery}
