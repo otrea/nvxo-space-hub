@@ -28,10 +28,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
     <div className="flex flex-col h-[100dvh] max-w-[430px] mx-auto bg-background relative overflow-hidden">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-3 shrink-0">
-        <h1 className="text-xl font-bold tracking-tight">
+        <button onClick={() => navigate('/')} className="text-xl font-bold tracking-tight">
           <span className="text-foreground">NVXO</span>
           <span className="text-nvxo-green ml-1">Spaces</span>
-        </h1>
+        </button>
       </header>
 
       {/* Content */}
