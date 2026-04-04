@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@/hooks/useAuth";
 import AppLayout from "@/components/AppLayout";
+import Auth from "@/pages/Auth";
 import Lobby from "@/pages/Lobby";
 import Messages from "@/pages/Messages";
 import RoomChat from "@/pages/RoomChat";
@@ -16,23 +18,43 @@ import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
 
+function AppRoutes() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-primary text-lg font-semibold animate-pulse">NVXO Spaces</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Auth />;
+  }
+
+  return (
+    <Routes>
+      <Route path="/" element={<AppLayout><Lobby /></AppLayout>} />
+      <Route path="/messages" element={<AppLayout><Messages /></AppLayout>} />
+      <Route path="/room/:id" element={<AppLayout><RoomChat /></AppLayout>} />
+      <Route path="/dm/:id" element={<AppLayout><DMChat /></AppLayout>} />
+      <Route path="/files" element={<AppLayout><Files /></AppLayout>} />
+      <Route path="/calls" element={<AppLayout><Calls /></AppLayout>} />
+      <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
+      <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
+      <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<AppLayout><Lobby /></AppLayout>} />
-          <Route path="/messages" element={<AppLayout><Messages /></AppLayout>} />
-          <Route path="/room/:id" element={<AppLayout><RoomChat /></AppLayout>} />
-          <Route path="/dm/:id" element={<AppLayout><DMChat /></AppLayout>} />
-          <Route path="/files" element={<AppLayout><Files /></AppLayout>} />
-          <Route path="/calls" element={<AppLayout><Calls /></AppLayout>} />
-          <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
-          <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
-          <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AppRoutes />
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
