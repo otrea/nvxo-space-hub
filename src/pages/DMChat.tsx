@@ -62,16 +62,24 @@ export default function DMChat() {
 
   const sendMessage = async () => {
     if (!input.trim() || !user || !profile) return;
+    const content = input.trim();
     const { error } = await supabase.from('messages').insert({
       dm_id: dmId,
       sender_id: user.id,
       sender_name: profile.display_name,
       sender_avatar: profile.avatar_color,
-      content: input.trim(),
+      content,
       type: 'text',
     });
     if (error) toast.error('Failed to send');
     setInput('');
+
+    // Send push to DM partner
+    if (!error && partnerId) {
+      supabase.functions.invoke('send-push', {
+        body: { recipientUserId: partnerId, title: profile.display_name, body: content.slice(0, 80) },
+      }).catch(() => {});
+    }
   };
 
   if (!partner) return <div className="p-4 text-muted-foreground">Loading...</div>;
