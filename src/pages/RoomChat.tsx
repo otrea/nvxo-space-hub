@@ -132,7 +132,8 @@ export default function RoomChat() {
           <h2 className="text-sm font-bold text-foreground">{room.name}</h2>
           <span className="text-[10px] text-muted-foreground">{(room.members || []).length} members</span>
         </div>
-        <button className="text-muted-foreground"><Phone size={18} /></button>
+        <button onClick={() => setCallActive(true)} className="text-muted-foreground hover:text-secondary"><Phone size={18} /></button>
+        <button onClick={() => setCallActive(true)} className="text-muted-foreground hover:text-secondary"><Video size={18} /></button>
       </div>
 
       {/* Pinned */}
