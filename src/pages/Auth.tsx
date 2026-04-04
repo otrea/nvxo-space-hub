@@ -3,12 +3,37 @@ import { lovable } from '@/integrations/lovable/index';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { getInitials } from '@/data/mockData';
 
 export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
+
+  const createProfile = async (userId: string, userEmail: string, name: string, title: string) => {
+    const initials = getInitials(name);
+    await supabase.from('profiles').insert({
+      user_id: userId,
+      display_name: name,
+      email: userEmail,
+      initials,
+      avatar_color: '#FF3D8F',
+      role: title || 'Member',
+      status: 'online',
+      status_message: '',
+      is_online: true,
+      job_title: title,
+    } as any);
+
+    // Give default member role
+    await supabase.from('user_roles').insert({
+      user_id: userId,
+      role: 'member' as any,
+    });
+  };
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -16,10 +41,21 @@ export default function Auth() {
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: window.location.origin,
       });
-      if (result.error) {
-        toast.error("Google sign-in failed");
-      }
+      if (result.error) toast.error("Google sign-in failed");
       if (result.redirected) return;
+      // After Google sign-in, check if profile exists, create if not
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const { data: existing } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('user_id', session.user.id)
+          .single();
+        if (!existing) {
+          const name = session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'User';
+          await createProfile(session.user.id, session.user.email || '', name, '');
+        }
+      }
     } catch {
       toast.error("Something went wrong");
     } finally {
@@ -32,12 +68,20 @@ export default function Auth() {
     setLoading(true);
     try {
       if (isSignUp) {
-        const { error } = await supabase.auth.signUp({
+        if (!fullName.trim()) {
+          toast.error("Please enter your full name");
+          setLoading(false);
+          return;
+        }
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: window.location.origin },
         });
         if (error) throw error;
+        if (data.user) {
+          await createProfile(data.user.id, email, fullName, jobTitle);
+        }
         toast.success("Check your email to confirm your account");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -82,6 +126,25 @@ export default function Auth() {
         </div>
 
         <form onSubmit={handleEmailAuth} className="space-y-3">
+          {isSignUp && (
+            <>
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={fullName}
+                onChange={e => setFullName(e.target.value)}
+                required
+                className="w-full h-12 rounded-lg bg-muted px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary"
+              />
+              <input
+                type="text"
+                placeholder="Job Title (e.g. Developer)"
+                value={jobTitle}
+                onChange={e => setJobTitle(e.target.value)}
+                className="w-full h-12 rounded-lg bg-muted px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary"
+              />
+            </>
+          )}
           <input
             type="email"
             placeholder="Email"

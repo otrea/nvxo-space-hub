@@ -1,31 +1,88 @@
-import { useState } from 'react';
-import { teamMembers, rooms, messages, getRelativeTime, TeamMember } from '@/data/mockData';
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { MessageSquare, Phone, Video, X, Search, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useCurrentUser } from '@/hooks/useProfile';
 
 export default function Lobby() {
   const navigate = useNavigate();
-  const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
+  const { user } = useCurrentUser();
+  const [selectedMember, setSelectedMember] = useState<Profile | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [onlineMembers, setOnlineMembers] = useState<Profile[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [recentConvos, setRecentConvos] = useState<any[]>([]);
 
-  const dmConversations = [
-    { member: teamMembers[2], lastMessage: 'Can you review the architecture doc?', time: messages[5].createdAt, unread: 2 },
-    { member: teamMembers[1], lastMessage: 'Client meeting moved to 4pm', time: messages[6].createdAt, unread: 0 },
-    { member: teamMembers[4], lastMessage: 'Sent the brand kit to your email', time: messages[7].createdAt, unread: 1 },
-    { member: teamMembers[3], lastMessage: 'MiCA compliance update ready', time: new Date(Date.now() - 7200000), unread: 0 },
-  ];
+  useEffect(() => {
+    // Fetch online profiles
+    const fetchOnline = async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('display_name');
+      if (data) setOnlineMembers(data as unknown as Profile[]);
+    };
+
+    // Fetch rooms
+    const fetchRooms = async () => {
+      const { data } = await supabase.from('rooms').select('*').order('name');
+      if (data) setRooms(data);
+    };
+
+    // Fetch recent DM conversations
+    const fetchRecent = async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from('messages')
+        .select('*')
+        .not('dm_id', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (data) {
+        // Group by dm_id, get latest per conversation
+        const convMap = new Map<string, any>();
+        for (const msg of data) {
+          if (!convMap.has(msg.dm_id!)) convMap.set(msg.dm_id!, msg);
+        }
+        setRecentConvos(Array.from(convMap.values()).slice(0, 5));
+      }
+    };
+
+    fetchOnline();
+    fetchRooms();
+    fetchRecent();
+
+    // Realtime presence
+    const channel = supabase
+      .channel('lobby-presence')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+        fetchOnline();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
+
+  const filteredMembers = searchQuery
+    ? onlineMembers.filter(m =>
+        m.display_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (m.job_title || '').toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : onlineMembers;
 
   const recentRooms = rooms.slice(0, 4);
 
-  const filteredMembers = searchQuery
-    ? teamMembers.filter(m =>
-        m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.role.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : teamMembers;
+  // Find profile for a DM partner
+  const getDMPartner = (dmId: string, senderId: string) => {
+    // dm_id format: dm-userId1-userId2
+    const parts = dmId.replace('dm-', '').split('-');
+    const partnerId = parts.find(p => p !== user?.id) || senderId;
+    return onlineMembers.find(m => m.user_id === partnerId);
+  };
 
   return (
     <div className="px-4 pb-4 space-y-6">
@@ -63,9 +120,14 @@ export default function Lobby() {
               onClick={() => setSelectedMember(member)}
               className="flex flex-col items-center gap-1.5 min-w-[72px]"
             >
-              <AvatarCircle initials={member.initials} colorClass={member.avatarColor} size="lg" status={member.status} />
-              <span className="text-xs font-medium text-foreground truncate w-full text-center">{member.name.split(' ')[0]}</span>
-              <span className="text-[10px] text-muted-foreground truncate w-full text-center">{member.role.split(' ')[0]}</span>
+              <AvatarCircle
+                initials={member.initials}
+                colorClass={member.avatar_color}
+                size="lg"
+                status={(member.is_online ? (member.status as UserStatus) : 'offline')}
+              />
+              <span className="text-xs font-medium text-foreground truncate w-full text-center">{member.display_name.split(' ')[0]}</span>
+              <span className="text-[10px] text-muted-foreground truncate w-full text-center">{member.job_title || member.role}</span>
             </button>
           ))}
           {filteredMembers.length === 0 && (
@@ -86,12 +148,6 @@ export default function Lobby() {
             >
               <span className="text-2xl">{room.icon}</span>
               <span className="text-xs font-medium text-foreground truncate w-full text-center">{room.name}</span>
-              {room.activeUsers > 0 && (
-                <span className="flex items-center gap-1 text-[10px] text-secondary">
-                  <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
-                  {room.activeUsers}
-                </span>
-              )}
             </button>
           ))}
           <button
@@ -108,27 +164,29 @@ export default function Lobby() {
       <section>
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Conversations</h2>
         <div className="space-y-1">
-          {dmConversations.map((convo) => (
-            <button
-              key={convo.member.id}
-              onClick={() => navigate(`/dm/${convo.member.id}`)}
-              className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted/50 transition-colors"
-            >
-              <AvatarCircle initials={convo.member.initials} colorClass={convo.member.avatarColor} status={convo.member.status} />
-              <div className="flex-1 min-w-0 text-left">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-foreground">{convo.member.name}</span>
-                  <span className="text-[10px] text-muted-foreground">{getRelativeTime(convo.time)}</span>
+          {recentConvos.map((msg) => {
+            const partner = getDMPartner(msg.dm_id, msg.sender_id);
+            if (!partner) return null;
+            return (
+              <button
+                key={msg.id}
+                onClick={() => navigate(`/dm/${partner.user_id}`)}
+                className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted/50 transition-colors"
+              >
+                <AvatarCircle initials={partner.initials} colorClass={partner.avatar_color} status={partner.is_online ? (partner.status as UserStatus) : 'offline'} />
+                <div className="flex-1 min-w-0 text-left">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-foreground">{partner.display_name}</span>
+                    <span className="text-[10px] text-muted-foreground">{getRelativeTime(msg.created_at)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate">{msg.content}</p>
                 </div>
-                <p className="text-xs text-muted-foreground truncate">{convo.lastMessage}</p>
-              </div>
-              {convo.unread > 0 && (
-                <span className="bg-secondary text-secondary-foreground text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
-                  {convo.unread}
-                </span>
-              )}
-            </button>
-          ))}
+              </button>
+            );
+          })}
+          {recentConvos.length === 0 && (
+            <p className="text-xs text-muted-foreground text-center py-2">No recent conversations</p>
+          )}
         </div>
       </section>
 
@@ -152,12 +210,12 @@ export default function Lobby() {
             >
               <div className="flex justify-between items-start">
                 <div className="flex items-center gap-3">
-                  <AvatarCircle initials={selectedMember.initials} colorClass={selectedMember.avatarColor} size="xl" status={selectedMember.status} />
+                  <AvatarCircle initials={selectedMember.initials} colorClass={selectedMember.avatar_color} size="xl" status={selectedMember.is_online ? (selectedMember.status as UserStatus) : 'offline'} />
                   <div>
-                    <h3 className="text-lg font-bold text-foreground">{selectedMember.name}</h3>
-                    <p className="text-sm text-muted-foreground">{selectedMember.role}</p>
-                    {selectedMember.statusMessage && (
-                      <p className="text-xs text-nvxo-green mt-1">"{selectedMember.statusMessage}"</p>
+                    <h3 className="text-lg font-bold text-foreground">{selectedMember.display_name}</h3>
+                    <p className="text-sm text-muted-foreground">{selectedMember.job_title || selectedMember.role}</p>
+                    {selectedMember.status_message && (
+                      <p className="text-xs text-nvxo-green mt-1">"{selectedMember.status_message}"</p>
                     )}
                   </div>
                 </div>
@@ -167,19 +225,19 @@ export default function Lobby() {
               </div>
               <div className="flex gap-3">
                 <button
-                  onClick={() => { setSelectedMember(null); navigate(`/dm/${selectedMember.id}`); }}
+                  onClick={() => { setSelectedMember(null); navigate(`/dm/${selectedMember.user_id}`); }}
                   className="flex-1 flex items-center justify-center gap-2 bg-primary text-primary-foreground py-3 rounded-lg font-medium"
                 >
                   <MessageSquare size={18} /> Message
                 </button>
                 <button
-                  disabled={selectedMember.status !== 'online'}
+                  disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
                   <Phone size={18} />
                 </button>
                 <button
-                  disabled={selectedMember.status !== 'online'}
+                  disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
                   <Video size={18} />

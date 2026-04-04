@@ -26,7 +26,6 @@ function isHexColor(color: string) {
   return color.startsWith('#');
 }
 
-/** Convert hex to relative luminance (0 = black, 1 = white) */
 function getLuminance(hex: string): number {
   const r = parseInt(hex.slice(1, 3), 16) / 255;
   const g = parseInt(hex.slice(3, 5), 16) / 255;
@@ -35,7 +34,6 @@ function getLuminance(hex: string): number {
   return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
 }
 
-/** Known Tailwind avatar classes mapped to approximate hex for luminance check */
 const CLASS_TO_HEX: Record<string, string> = {
   'bg-avatar-pink': '#FF3D8F',
   'bg-avatar-purple': '#9B59D0',
@@ -52,14 +50,9 @@ export default function AvatarCircle({ initials, colorClass, size = 'md', status
   const isCustomHex = isHexColor(colorClass);
   const hex = resolveHex(colorClass);
   const luminance = hex ? getLuminance(hex) : 0.3;
-
-  // Dark text on light backgrounds, white text on dark backgrounds
   const textColor = luminance > 0.4 ? 'text-[#0A0B0F]' : 'text-white';
-
-  // If the color is very dark or very light, add a visible ring so it doesn't blend with bg
   const needsOutline = luminance > 0.85 || luminance < 0.08;
   const outlineClass = needsOutline ? 'ring-1 ring-muted-foreground/30' : '';
-
   const style = isCustomHex ? { backgroundColor: colorClass } : undefined;
   const bgClass = isCustomHex ? '' : colorClass;
 

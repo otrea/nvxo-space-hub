@@ -1,36 +1,96 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { teamMembers, messages, getRelativeTime } from '@/data/mockData';
+import { supabase } from '@/integrations/supabase/client';
+import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, Phone, Video, Send, Paperclip, Smile, Mic } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useCurrentUser } from '@/hooks/useProfile';
+import { toast } from 'sonner';
+
+function getDmId(a: string, b: string) {
+  return `dm-${[a, b].sort().join('-')}`;
+}
 
 export default function DMChat() {
-  const { id } = useParams();
+  const { id: partnerId } = useParams();
   const navigate = useNavigate();
+  const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
-  const member = teamMembers.find(m => m.id === id);
+  const [partner, setPartner] = useState<Profile | null>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  if (!member) return <div className="p-4 text-muted-foreground">User not found</div>;
+  const dmId = user && partnerId ? getDmId(user.id, partnerId) : '';
 
-  const dmId = `dm-1-${id}`;
-  const dmMessages = messages.filter(m => m.dmId === dmId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const isOnline = member.status === 'online';
+  useEffect(() => {
+    if (!partnerId) return;
+    // Fetch partner profile
+    supabase.from('profiles').select('*').eq('user_id', partnerId).single().then(({ data }) => {
+      if (data) setPartner(data as unknown as Profile);
+    });
+  }, [partnerId]);
+
+  useEffect(() => {
+    if (!dmId) return;
+    // Fetch messages
+    const fetchMessages = async () => {
+      const { data } = await supabase
+        .from('messages')
+        .select('*')
+        .eq('dm_id', dmId)
+        .order('created_at', { ascending: true });
+      if (data) setMessages(data);
+    };
+    fetchMessages();
+
+    // Realtime
+    const channel = supabase
+      .channel(`dm-${dmId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `dm_id=eq.${dmId}` }, (payload) => {
+        setMessages(prev => [...prev, payload.new]);
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [dmId]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages]);
+
+  const sendMessage = async () => {
+    if (!input.trim() || !user || !profile) return;
+    const { error } = await supabase.from('messages').insert({
+      dm_id: dmId,
+      sender_id: user.id,
+      sender_name: profile.display_name,
+      sender_avatar: profile.avatar_color,
+      content: input.trim(),
+      type: 'text',
+    });
+    if (error) toast.error('Failed to send');
+    setInput('');
+  };
+
+  if (!partner) return <div className="p-4 text-muted-foreground">Loading...</div>;
+
+  const isOnline = partner.is_online;
 
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <button onClick={() => navigate(-1)} className="text-muted-foreground"><ArrowLeft size={20} /></button>
-        <AvatarCircle initials={member.initials} colorClass={member.avatarColor} status={member.status} />
+        <AvatarCircle initials={partner.initials} colorClass={partner.avatar_color} status={isOnline ? (partner.status as UserStatus) : 'offline'} />
         <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-bold text-foreground">{member.name}</h2>
+          <h2 className="text-sm font-bold text-foreground">{partner.display_name}</h2>
           {isOnline ? (
             <span className="text-[10px] text-secondary font-medium flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" /> Available
             </span>
           ) : (
             <span className="text-[10px] text-muted-foreground">
-              Last seen {getRelativeTime(member.lastSeen)}
+              Last seen {partner.last_seen ? getRelativeTime(partner.last_seen) : 'recently'}
             </span>
           )}
         </div>
@@ -39,22 +99,22 @@ export default function DMChat() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-        {dmMessages.length === 0 && (
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+        {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
-            <AvatarCircle initials={member.initials} colorClass={member.avatarColor} size="xl" status={member.status} />
-            <p className="text-sm font-medium text-foreground">{member.name}</p>
-            <p className="text-xs">{member.role}</p>
+            <AvatarCircle initials={partner.initials} colorClass={partner.avatar_color} size="xl" status={isOnline ? (partner.status as UserStatus) : 'offline'} />
+            <p className="text-sm font-medium text-foreground">{partner.display_name}</p>
+            <p className="text-xs">{partner.job_title || partner.role}</p>
             <p className="text-xs mt-2">Start a conversation</p>
           </div>
         )}
-        {dmMessages.map((msg) => {
-          const isSelf = msg.senderId === '1';
+        {messages.map((msg) => {
+          const isSelf = msg.sender_id === user?.id;
           return (
             <div key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
                 <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
-                <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.createdAt)}</p>
+                <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.created_at)}</p>
               </div>
             </div>
           );
@@ -67,12 +127,13 @@ export default function DMChat() {
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && sendMessage()}
           placeholder="Message..."
           className="flex-1 bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none"
         />
         <button className="text-muted-foreground p-1"><Smile size={18} /></button>
         <button className="text-muted-foreground p-1"><Mic size={18} /></button>
-        <button className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
+        <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
   );
