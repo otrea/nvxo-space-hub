@@ -98,8 +98,8 @@ export default function DMChat() {
             </span>
           )}
         </div>
-        <button disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
-        <button disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Video size={18} /></button>
+        <button onClick={() => setCallActive(true)} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
+        <button onClick={() => setCallActive(true)} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Video size={18} /></button>
       </div>
 
       {/* Messages */}
