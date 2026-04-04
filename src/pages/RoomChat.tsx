@@ -63,16 +63,27 @@ export default function RoomChat() {
 
   const sendMessage = async () => {
     if (!input.trim() || !user || !profile) return;
+    const content = input.trim();
     const { error } = await supabase.from('messages').insert({
       room_id: id,
       sender_id: user.id,
       sender_name: profile.display_name,
       sender_avatar: profile.avatar_color,
-      content: input.trim(),
+      content,
       type: 'text',
     });
     if (error) toast.error('Failed to send message');
     setInput('');
+
+    // Send push to other room members
+    if (!error && room?.members) {
+      const others = (room.members as string[]).filter((m: string) => m !== user.id);
+      others.forEach((uid: string) => {
+        supabase.functions.invoke('send-push', {
+          body: { recipientUserId: uid, title: profile.display_name, body: content.slice(0, 80) },
+        }).catch(() => {});
+      });
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

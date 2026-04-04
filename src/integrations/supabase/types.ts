@@ -115,6 +115,7 @@ export type Database = {
           created_at: string
           display_name: string
           email: string
+          fcm_token: string | null
           id: string
           initials: string
           is_online: boolean
@@ -131,6 +132,7 @@ export type Database = {
           created_at?: string
           display_name: string
           email: string
+          fcm_token?: string | null
           id?: string
           initials: string
           is_online?: boolean
@@ -147,6 +149,7 @@ export type Database = {
           created_at?: string
           display_name?: string
           email?: string
+          fcm_token?: string | null
           id?: string
           initials?: string
           is_online?: boolean
