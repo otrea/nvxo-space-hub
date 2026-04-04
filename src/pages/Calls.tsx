@@ -20,7 +20,7 @@ export default function Calls() {
           <div key={call.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
             <div className="relative">
               <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
-                {call.callType === 'video' ? <Video size={18} className="text-nvxo-blue" /> : <Phone size={18} className="text-nvxo-green" />}
+                {call.callType === 'video' ? <Video size={18} className="text-secondary" /> : <Phone size={18} className="text-secondary" />}
               </div>
             </div>
             <div className="flex-1 min-w-0">

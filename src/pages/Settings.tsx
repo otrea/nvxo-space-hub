@@ -14,8 +14,8 @@ const statusOptions: { value: UserStatus; label: string; dot: string }[] = [
 
 const PRESET_COLORS = [
   '#FF3D8F', '#9B59D0', '#FFD600', '#00D4FF',
-  '#0066FF', '#58F9B0', '#FF6B35', '#E74C3C',
-  '#8E44AD', '#2ECC71', '#F39C12', '#1ABC9C',
+  '#58F9B0', '#FF6B35', '#E74C3C', '#8E44AD',
+  '#2ECC71', '#F39C12', '#1ABC9C', '#FFFFFF',
 ];
 
 const fontSizes = ['Small', 'Medium', 'Large'] as const;

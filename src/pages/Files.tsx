@@ -13,8 +13,8 @@ const filters: { label: string; value: FileType | 'all' }[] = [
 
 const fileIcon = (type: FileType) => {
   switch (type) {
-    case 'image': return <Image size={20} className="text-nvxo-cyan" />;
-    case 'document': return <FileText size={20} className="text-nvxo-blue" />;
+    case 'image': return <Image size={20} className="text-secondary" />;
+    case 'document': return <FileText size={20} className="text-secondary" />;
     case 'video': return <Video size={20} className="text-avatar-purple" />;
     default: return <File size={20} className="text-muted-foreground" />;
   }
