@@ -23,7 +23,22 @@ export default function RoomChat() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messageInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const onVoiceRecorded = useCallback(async (fileUrl: string, fileName: string) => {
+    if (!user || !profile || !id) return;
+    await supabase.from('messages').insert({
+      room_id: id,
+      sender_id: user.id,
+      sender_name: profile.display_name,
+      sender_avatar: profile.avatar_color,
+      content: '🎤 Voice message',
+      type: 'file',
+      file_url: fileUrl,
+      file_name: fileName,
+    });
+  }, [user, profile, id]);
+
+  const { recording, toggleRecording } = useVoiceRecorder({ userId: user?.id, onRecorded: onVoiceRecorded });
+
     if (!id) return;
     // Fetch room
     supabase.from('rooms').select('*').eq('id', id).single().then(({ data }) => {
