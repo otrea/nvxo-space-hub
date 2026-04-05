@@ -17,6 +17,7 @@ export default function Lobby() {
   const [onlineMembers, setOnlineMembers] = useState<Profile[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
   const [recentConvos, setRecentConvos] = useState<any[]>([]);
+  const [createRoomOpen, setCreateRoomOpen] = useState(false);
 
   useEffect(() => {
     // Fetch online profiles
