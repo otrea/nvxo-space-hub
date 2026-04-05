@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import MessageTicks from '@/components/MessageTicks';
 import RoomMembersPanel from '@/components/RoomMembersPanel';
+import MessageContextMenu from '@/components/MessageContextMenu';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function RoomChat() {

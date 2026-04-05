@@ -8,6 +8,7 @@ import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import MessageTicks from '@/components/MessageTicks';
+import MessageContextMenu from '@/components/MessageContextMenu';
 
 function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
