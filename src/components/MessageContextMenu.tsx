@@ -1,6 +1,5 @@
-import { useState, useRef, useCallback } from 'react';
-import { Copy, Forward, Share2, Pencil, Trash2, Info, X } from 'lucide-react';
-import { getRelativeTime } from '@/data/mockData';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { Copy, Forward, Share2, Pencil, Trash2, Info, X, Check } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -8,13 +7,17 @@ interface MessageContextMenuProps {
   message: any;
   isSelf: boolean;
   children: React.ReactNode;
-  onEdit?: (msg: any) => void;
-  onForward?: (msg: any) => void;
+  onEditStart?: (msg: any) => void;
+  hiddenIds?: Set<string>;
+  onHide?: (msgId: string) => void;
 }
 
-export default function MessageContextMenu({ message, isSelf, children, onEdit, onForward }: MessageContextMenuProps) {
+export default function MessageContextMenu({ message, isSelf, children, onEditStart, hiddenIds, onHide }: MessageContextMenuProps) {
   const [open, setOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [forwardOpen, setForwardOpen] = useState(false);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<any[]>([]);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchMoved = useRef(false);
 
@@ -29,15 +32,17 @@ export default function MessageContextMenu({ message, isSelf, children, onEdit, 
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
   }, []);
 
+  // If hidden, render nothing
+  if (hiddenIds?.has(message.id)) return null;
+
   const handleCopy = () => {
     navigator.clipboard.writeText(message.content).then(() => toast.success('Copied')).catch(() => toast.error('Copy failed'));
     setOpen(false);
   };
 
-  const handleDeleteForMe = async () => {
-    // For "delete for me" we just hide locally — in a full impl you'd use a join table.
-    // For now, actually delete if sender, or show toast.
-    toast.info('Message hidden for you');
+  const handleDeleteForMe = () => {
+    onHide?.(message.id);
+    toast.success('Message hidden for you');
     setOpen(false);
   };
 
@@ -51,12 +56,7 @@ export default function MessageContextMenu({ message, isSelf, children, onEdit, 
 
   const handleEdit = () => {
     if (!isSelf) { toast.error('You can only edit your own messages'); setOpen(false); return; }
-    onEdit?.(message);
-    setOpen(false);
-  };
-
-  const handleForward = () => {
-    onForward?.(message);
+    onEditStart?.(message);
     setOpen(false);
   };
 
@@ -70,6 +70,51 @@ export default function MessageContextMenu({ message, isSelf, children, onEdit, 
       }
     } catch { /* user cancelled */ }
     setOpen(false);
+  };
+
+  const handleForwardOpen = async () => {
+    setOpen(false);
+    // Fetch rooms and profiles for forward picker
+    const [{ data: roomsData }, { data: profilesData }] = await Promise.all([
+      supabase.from('rooms').select('id, name, icon'),
+      supabase.from('profiles').select('user_id, display_name, initials, avatar_color'),
+    ]);
+    setRooms(roomsData || []);
+    setProfiles(profilesData || []);
+    setForwardOpen(true);
+  };
+
+  const forwardToRoom = async (roomId: string) => {
+    const { error } = await supabase.from('messages').insert({
+      room_id: roomId,
+      sender_id: message.sender_id,
+      sender_name: message.sender_name,
+      sender_avatar: message.sender_avatar,
+      content: `↪ ${message.content}`,
+      type: message.type,
+      file_url: message.file_url,
+      file_name: message.file_name,
+    });
+    if (error) toast.error('Forward failed');
+    else toast.success('Forwarded to room');
+    setForwardOpen(false);
+  };
+
+  const forwardToDM = async (targetUserId: string) => {
+    const dmId = `dm-${[message.sender_id, targetUserId].sort().join('-')}`;
+    const { error } = await supabase.from('messages').insert({
+      dm_id: dmId,
+      sender_id: message.sender_id,
+      sender_name: message.sender_name,
+      sender_avatar: message.sender_avatar,
+      content: `↪ ${message.content}`,
+      type: message.type,
+      file_url: message.file_url,
+      file_name: message.file_name,
+    });
+    if (error) toast.error('Forward failed');
+    else toast.success('Forwarded');
+    setForwardOpen(false);
   };
 
   const handleInfo = () => {
@@ -93,17 +138,52 @@ export default function MessageContextMenu({ message, isSelf, children, onEdit, 
         {children}
       </div>
 
-      {/* Overlay menu */}
+      {/* Main context menu */}
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)}>
           <div className="bg-card border border-border rounded-2xl shadow-xl w-[260px] py-2 mx-4" onClick={e => e.stopPropagation()}>
             <MenuItem icon={<Copy size={16} />} label="Copy" onClick={handleCopy} />
-            <MenuItem icon={<Forward size={16} />} label="Forward" onClick={handleForward} />
+            <MenuItem icon={<Forward size={16} />} label="Forward" onClick={handleForwardOpen} />
             <MenuItem icon={<Share2 size={16} />} label="Share" onClick={handleShare} />
             {isSelf && <MenuItem icon={<Pencil size={16} />} label="Edit" onClick={handleEdit} />}
             <MenuItem icon={<Trash2 size={16} />} label="Delete for me" onClick={handleDeleteForMe} />
             {isSelf && <MenuItem icon={<Trash2 size={16} />} label="Delete for everyone" onClick={handleDeleteForEveryone} destructive />}
             <MenuItem icon={<Info size={16} />} label="Info" onClick={handleInfo} />
+          </div>
+        </div>
+      )}
+
+      {/* Forward picker */}
+      {forwardOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setForwardOpen(false)}>
+          <div className="bg-card border border-border rounded-2xl shadow-xl w-[300px] max-h-[70vh] mx-4 flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+              <h3 className="text-sm font-bold text-foreground">Forward to…</h3>
+              <button onClick={() => setForwardOpen(false)} className="text-muted-foreground"><X size={16} /></button>
+            </div>
+            <div className="overflow-y-auto flex-1">
+              {rooms.length > 0 && (
+                <div className="px-4 pt-3 pb-1">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Rooms</p>
+                  {rooms.map(r => (
+                    <button key={r.id} onClick={() => forwardToRoom(r.id)} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-muted/60 text-sm text-foreground">
+                      <span>{r.icon}</span> {r.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {profiles.length > 0 && (
+                <div className="px-4 pt-3 pb-3">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">Direct Messages</p>
+                  {profiles.filter(p => p.user_id !== message.sender_id).map(p => (
+                    <button key={p.user_id} onClick={() => forwardToDM(p.user_id)} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-muted/60 text-sm text-foreground">
+                      <span className={`w-6 h-6 rounded-full ${p.avatar_color} flex items-center justify-center text-[10px] text-white font-bold`}>{p.initials}</span>
+                      {p.display_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
