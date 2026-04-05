@@ -7,10 +7,13 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCurrentUser } from '@/hooks/useProfile';
 import CreateRoomModal from '@/components/CreateRoomModal';
+import SpeedDial from '@/components/SpeedDial';
+import { toast } from 'sonner';
 
 export default function Lobby() {
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  const { user, appRole } = useCurrentUser();
+  const isAdmin = appRole === 'admin' || appRole === 'superadmin';
   const [selectedMember, setSelectedMember] = useState<Profile | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -142,9 +145,11 @@ export default function Lobby() {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Recent Rooms</h2>
-          <button onClick={() => setCreateRoomOpen(true)} className="flex items-center gap-1 text-xs font-medium text-primary">
-            <Plus size={14} /> New Room
-          </button>
+          {isAdmin && (
+            <button onClick={() => setCreateRoomOpen(true)} className="flex items-center gap-1 text-xs font-medium text-primary">
+              <Plus size={14} /> New Room
+            </button>
+          )}
         </div>
         <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
           {recentRooms.map((room) => (
@@ -257,14 +262,12 @@ export default function Lobby() {
       {/* Create Room Modal */}
       <CreateRoomModal open={createRoomOpen} onClose={() => setCreateRoomOpen(false)} />
 
-      {/* Floating Action Button */}
-      <button
-        onClick={() => setCreateRoomOpen(true)}
-        className="fixed bottom-20 right-4 max-w-[430px] bg-primary text-primary-foreground w-14 h-14 rounded-full shadow-lg flex items-center justify-center z-40 active:scale-95 transition-transform"
-        aria-label="Create Room"
-      >
-        <Plus size={24} />
-      </button>
+      {/* Speed Dial FAB */}
+      <SpeedDial
+        onNewRoom={() => setCreateRoomOpen(true)}
+        onInviteMember={() => toast.info('Invite member flow coming soon')}
+        onAddFile={() => navigate('/files')}
+      />
     </div>
   );
 }
