@@ -71,6 +71,9 @@ export default function DMChat() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `dm_id=eq.${dmId}` }, (payload) => {
         setMessages(prev => [...prev, payload.new]);
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `dm_id=eq.${dmId}` }, (payload) => {
+        setMessages(prev => prev.map(m => m.id === payload.new.id ? payload.new : m));
+      })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
