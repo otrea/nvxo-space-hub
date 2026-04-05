@@ -4,9 +4,10 @@ import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData'
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, Phone, Video, Send, Paperclip, Smile, Mic } from 'lucide-react';
 import CallRoom from '@/components/CallRoom';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
+import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 
 function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
@@ -24,6 +25,23 @@ export default function DMChat() {
   const messageInputRef = useRef<HTMLInputElement>(null);
 
   const dmId = user && partnerId ? getDmId(user.id, partnerId) : '';
+
+  const onVoiceRecorded = useCallback(async (fileUrl: string, fileName: string) => {
+    if (!user || !profile || !dmId) return;
+    await supabase.from('messages').insert({
+      dm_id: dmId,
+      sender_id: user.id,
+      sender_name: profile.display_name,
+      sender_avatar: profile.avatar_color,
+      content: '🎤 Voice message',
+      type: 'file',
+      file_url: fileUrl,
+      file_name: fileName,
+    });
+  }, [user, profile, dmId]);
+
+  const { recording, toggleRecording } = useVoiceRecorder({ userId: user?.id, onRecorded: onVoiceRecorded });
+
 
   useEffect(() => {
     if (!partnerId) return;
@@ -146,7 +164,7 @@ export default function DMChat() {
           className="flex-1 bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none"
         />
         <button onClick={() => messageInputRef.current?.focus()} className="text-muted-foreground p-1" aria-label="Emoji"><Smile size={18} /></button>
-        <button className="text-muted-foreground p-1"><Mic size={18} /></button>
+        <button onClick={toggleRecording} className={`p-1 ${recording ? 'text-red-500 animate-pulse' : 'text-muted-foreground'}`} aria-label={recording ? 'Stop recording' : 'Record voice'}><Mic size={18} /></button>
         <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
