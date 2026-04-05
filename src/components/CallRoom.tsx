@@ -13,7 +13,7 @@ export default function CallRoom({ roomName, onLeave }: CallRoomProps) {
   const [callObject, setCallObject] = useState<DailyCall | null>(null);
   const [participants, setParticipants] = useState<Map<string, DailyParticipant>>(new Map());
   const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
+  const [camOn, setCamOn] = useState(false);
   const [screenShare, setScreenShare] = useState(false);
   const [joining, setJoining] = useState(true);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
