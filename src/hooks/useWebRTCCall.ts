@@ -139,11 +139,16 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         channel.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
 
         // Notify partner's personal channel with retries
+        console.log('[Call] Subscribing to partner notification channel:', `user-calls-${partnerId}`);
         const pCh = supabase.channel(`user-calls-${partnerId}`);
         pCh.subscribe((s) => {
+          console.log('[Call] Partner notification channel status:', s);
           if (s !== 'SUBSCRIBED') return;
           // Send immediately then retry every 2s while still outgoing
-          const doSend = () => pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
+          const doSend = () => {
+            console.log('[Call] Sending call_offer to partner channel');
+            pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
+          };
           doSend();
           const retryId = setInterval(() => {
             if (stateRef.current !== 'outgoing') { clearInterval(retryId); supabase.removeChannel(pCh); return; }
