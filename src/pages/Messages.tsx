@@ -64,6 +64,7 @@ export default function Messages() {
       .from('messages')
       .select('*')
       .not('dm_id', 'is', null)
+      .like('dm_id', `%${user.id}%`)
       .order('created_at', { ascending: false })
       .limit(200);
     if (data) {
