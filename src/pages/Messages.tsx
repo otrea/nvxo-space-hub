@@ -60,11 +60,12 @@ export default function Messages() {
 
   const fetchDMs = async () => {
     if (!user) return;
+    // Fetch DMs involving current user — dm_id format is dm-{sortedUuid1}-{sortedUuid2}
     const { data } = await supabase
       .from('messages')
       .select('*')
       .not('dm_id', 'is', null)
-      .like('dm_id', `%${user.id}%`)
+      .or(`sender_id.eq.${user.id},dm_id.ilike.%${user.id}%`)
       .order('created_at', { ascending: false })
       .limit(200);
     if (data) {
