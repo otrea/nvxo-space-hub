@@ -83,9 +83,11 @@ export default function Lobby() {
 
   // Find profile for a DM partner
   const getDMPartner = (dmId: string, senderId: string) => {
-    // dm_id format: dm-userId1-userId2
-    const parts = dmId.replace('dm-', '').split('-');
-    const partnerId = parts.find(p => p !== user?.id) || senderId;
+    // dm_id format: dm-<uuid1>-<uuid2> where each uuid is 36 chars
+    const raw = dmId.replace('dm-', '');
+    const id1 = raw.slice(0, 36);
+    const id2 = raw.slice(37); // skip the separator hyphen
+    const partnerId = id1 === user?.id ? id2 : id1;
     return onlineMembers.find(m => m.user_id === partnerId);
   };
 
