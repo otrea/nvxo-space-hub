@@ -254,6 +254,17 @@ export default function Lobby() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Create Room Modal */}
+      <CreateRoomModal open={createRoomOpen} onClose={() => setCreateRoomOpen(false)} />
+
+      {/* Floating Action Button */}
+      <button
+        onClick={() => setCreateRoomOpen(true)}
+        className="fixed bottom-20 right-4 max-w-[430px] bg-primary text-primary-foreground w-14 h-14 rounded-full shadow-lg flex items-center justify-center z-40 active:scale-95 transition-transform"
+        aria-label="Create Room"
+      >
+        <Plus size={24} />
+      </button>
     </div>
   );
 }
