@@ -145,9 +145,11 @@ export default function Lobby() {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Recent Rooms</h2>
-          <button onClick={() => setCreateRoomOpen(true)} className="flex items-center gap-1 text-xs font-medium text-primary">
-            <Plus size={14} /> New Room
-          </button>
+          {isAdmin && (
+            <button onClick={() => setCreateRoomOpen(true)} className="flex items-center gap-1 text-xs font-medium text-primary">
+              <Plus size={14} /> New Room
+            </button>
+          )}
         </div>
         <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
           {recentRooms.map((room) => (
