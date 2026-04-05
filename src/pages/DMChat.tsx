@@ -26,6 +26,23 @@ export default function DMChat() {
 
   const dmId = user && partnerId ? getDmId(user.id, partnerId) : '';
 
+  const onVoiceRecorded = useCallback(async (fileUrl: string, fileName: string) => {
+    if (!user || !profile || !dmId) return;
+    await supabase.from('messages').insert({
+      dm_id: dmId,
+      sender_id: user.id,
+      sender_name: profile.display_name,
+      sender_avatar: profile.avatar_color,
+      content: '🎤 Voice message',
+      type: 'file',
+      file_url: fileUrl,
+      file_name: fileName,
+    });
+  }, [user, profile, dmId]);
+
+  const { recording, toggleRecording } = useVoiceRecorder({ userId: user?.id, onRecorded: onVoiceRecorded });
+
+
   useEffect(() => {
     if (!partnerId) return;
     // Fetch partner profile
