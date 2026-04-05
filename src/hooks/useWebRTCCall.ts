@@ -138,23 +138,20 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         // Send on signaling channel
         channel.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
 
-        // Notify partner's personal channel — retry multiple times for reliability
-        const sendNotification = () => {
-          const pCh = supabase.channel(`user-calls-${partnerId}-${Date.now()}`);
-          pCh.subscribe((s) => {
-            if (s !== 'SUBSCRIBED') return;
-            pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
-            setTimeout(() => supabase.removeChannel(pCh), 2000);
-          });
-        };
-
-        // Send immediately and retry 4 more times over 8 seconds
-        sendNotification();
-        const retryInterval = setInterval(() => {
-          if (stateRef.current !== 'outgoing') { clearInterval(retryInterval); return; }
-          sendNotification();
-        }, 2000);
-        setTimeout(() => clearInterval(retryInterval), 8000);
+        // Notify partner's personal channel with retries
+        const pCh = supabase.channel(`user-calls-${partnerId}`);
+        pCh.subscribe((s) => {
+          if (s !== 'SUBSCRIBED') return;
+          // Send immediately then retry every 2s while still outgoing
+          const doSend = () => pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
+          doSend();
+          const retryId = setInterval(() => {
+            if (stateRef.current !== 'outgoing') { clearInterval(retryId); supabase.removeChannel(pCh); return; }
+            doSend();
+          }, 2000);
+          // Stop retrying after 30s
+          setTimeout(() => { clearInterval(retryId); supabase.removeChannel(pCh); }, 30000);
+        });
       })();
     });
   }, [userId, userName, userAvatar, userInitials, getMic, makePc, cleanup, startTimer]);
