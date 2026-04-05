@@ -266,7 +266,6 @@ export default function Lobby() {
       <SpeedDial
         onNewRoom={() => setCreateRoomOpen(true)}
         onInviteMember={() => toast.info('Invite member flow coming soon')}
-        onAddFile={() => navigate('/files')}
       />
     </div>
   );
