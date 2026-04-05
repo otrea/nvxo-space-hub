@@ -7,6 +7,10 @@ import { Plus, Users, Search, X } from 'lucide-react';
 import CreateRoomModal from '@/components/CreateRoomModal';
 import { useCurrentUser } from '@/hooks/useProfile';
 
+function buildDmId(a: string, b: string) {
+  return `dm-${[a, b].sort().join('-')}`;
+}
+
 export default function Messages() {
   const navigate = useNavigate();
   const { user, appRole } = useCurrentUser();
@@ -105,9 +109,16 @@ export default function Messages() {
   }, [user]);
 
   const getDMPartner = (dmId: string, senderId: string) => {
-    const parts = dmId.replace('dm-', '').split('-');
-    const partnerId = parts.find(p => p !== user?.id) || senderId;
-    return profiles.find(m => m.user_id === partnerId);
+    if (!user) return profiles.find(m => m.user_id === senderId);
+
+    if (senderId !== user.id && buildDmId(user.id, senderId) === dmId) {
+      return profiles.find(m => m.user_id === senderId);
+    }
+
+    return (
+      profiles.find(m => m.user_id !== user.id && buildDmId(user.id, m.user_id) === dmId) ||
+      profiles.find(m => m.user_id === senderId)
+    );
   };
 
   const filteredRooms = searchQuery
