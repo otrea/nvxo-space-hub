@@ -8,6 +8,7 @@ import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import MessageTicks from '@/components/MessageTicks';
+import MessageContextMenu from '@/components/MessageContextMenu';
 
 function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
@@ -163,13 +164,15 @@ export default function DMChat({ onCallUser }: DMChatProps) {
           const isSelf = msg.sender_id === user?.id;
           return (
             <div key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
-                <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
-                <p className="text-[9px] text-muted-foreground mt-1 text-right flex items-center justify-end gap-0.5">
-                  {getRelativeTime(msg.created_at)}
-                  {isSelf && <MessageTicks isRead={!!msg.read_at} />}
-                </p>
-              </div>
+              <MessageContextMenu message={msg} isSelf={isSelf}>
+                <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
+                  <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
+                  <p className="text-[9px] text-muted-foreground mt-1 text-right flex items-center justify-end gap-0.5">
+                    {getRelativeTime(msg.created_at)}
+                    {isSelf && <MessageTicks isRead={!!msg.read_at} />}
+                  </p>
+                </div>
+              </MessageContextMenu>
             </div>
           );
         })}
