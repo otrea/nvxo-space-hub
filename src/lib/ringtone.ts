@@ -19,8 +19,8 @@ export function startRingtone() {
     osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.3);
     
     gain.gain.setValueAtTime(0, audioCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 0.05);
-    gain.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 0.35);
+    gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.05);
+    gain.gain.linearRampToValueAtTime(0.4, audioCtx.currentTime + 0.35);
     gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
     
     osc.connect(gain);
@@ -30,7 +30,7 @@ export function startRingtone() {
   };
   
   playTone();
-  intervalId = setInterval(playTone, 2000);
+  intervalId = setInterval(playTone, 1500);
 }
 
 export function stopRingtone() {
