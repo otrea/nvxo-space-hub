@@ -36,7 +36,7 @@ export default function CallRoom({ roomName, onLeave }: CallRoomProps) {
 
         co = DailyIframe.createCallObject({
           audioSource: true,
-          videoSource: true,
+          videoSource: false,
         });
 
         co.on('joined-meeting', () => { if (co) updateParticipants(co); setJoining(false); });

@@ -1,6 +1,8 @@
 import { PhoneOff } from 'lucide-react';
 import AvatarCircle from '@/components/AvatarCircle';
 import { motion } from 'framer-motion';
+import { useEffect } from 'react';
+import { startRingtone, stopRingtone } from '@/lib/ringtone';
 
 interface ActiveCallOverlayProps {
   partnerName: string;
@@ -18,6 +20,13 @@ function formatDuration(seconds: number) {
 }
 
 export default function ActiveCallOverlay({ partnerName, partnerInitials, partnerAvatar, duration, onHangUp, isOutgoing }: ActiveCallOverlayProps) {
+  useEffect(() => {
+    if (isOutgoing) {
+      startRingtone();
+      return () => stopRingtone();
+    }
+  }, [isOutgoing]);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
