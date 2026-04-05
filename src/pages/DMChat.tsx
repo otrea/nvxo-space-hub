@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
+import MessageTicks from '@/components/MessageTicks';
 
 function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
@@ -70,10 +71,27 @@ export default function DMChat() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `dm_id=eq.${dmId}` }, (payload) => {
         setMessages(prev => [...prev, payload.new]);
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `dm_id=eq.${dmId}` }, (payload) => {
+        setMessages(prev => prev.map(m => m.id === payload.new.id ? payload.new : m));
+      })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
   }, [dmId]);
+
+  // Mark unread DM messages from partner as read
+  useEffect(() => {
+    if (!dmId || !user) return;
+    const markRead = async () => {
+      await supabase
+        .from('messages')
+        .update({ read_at: new Date().toISOString() })
+        .eq('dm_id', dmId)
+        .neq('sender_id', user.id)
+        .is('read_at', null);
+    };
+    markRead();
+  }, [dmId, user, messages]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -145,7 +163,10 @@ export default function DMChat() {
             <div key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
                 <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
-                <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.created_at)}</p>
+                <p className="text-[9px] text-muted-foreground mt-1 text-right flex items-center justify-end gap-0.5">
+                  {getRelativeTime(msg.created_at)}
+                  {isSelf && <MessageTicks isRead={!!msg.read_at} />}
+                </p>
               </div>
             </div>
           );

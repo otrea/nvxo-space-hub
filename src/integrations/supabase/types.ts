@@ -56,6 +56,35 @@ export type Database = {
         }
         Relationships: []
       }
+      message_reads: {
+        Row: {
+          id: string
+          message_id: string
+          read_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          message_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          message_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reads_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           content: string
@@ -65,6 +94,7 @@ export type Database = {
           file_url: string | null
           id: string
           is_pinned: boolean | null
+          read_at: string | null
           room_id: string | null
           sender_avatar: string
           sender_id: string
@@ -79,6 +109,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           is_pinned?: boolean | null
+          read_at?: string | null
           room_id?: string | null
           sender_avatar: string
           sender_id: string
@@ -93,6 +124,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           is_pinned?: boolean | null
+          read_at?: string | null
           room_id?: string | null
           sender_avatar?: string
           sender_id?: string
