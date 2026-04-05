@@ -138,12 +138,24 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         // Send on signaling channel
         channel.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
 
-        // Notify partner's personal channel
+        // Notify partner's personal channel with retries
+        console.log('[Call] Subscribing to partner notification channel:', `user-calls-${partnerId}`);
         const pCh = supabase.channel(`user-calls-${partnerId}`);
         pCh.subscribe((s) => {
+          console.log('[Call] Partner notification channel status:', s);
           if (s !== 'SUBSCRIBED') return;
-          pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
-          setTimeout(() => supabase.removeChannel(pCh), 1000);
+          // Send immediately then retry every 2s while still outgoing
+          const doSend = () => {
+            console.log('[Call] Sending call_offer to partner channel');
+            pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
+          };
+          doSend();
+          const retryId = setInterval(() => {
+            if (stateRef.current !== 'outgoing') { clearInterval(retryId); supabase.removeChannel(pCh); return; }
+            doSend();
+          }, 2000);
+          // Stop retrying after 30s
+          setTimeout(() => { clearInterval(retryId); supabase.removeChannel(pCh); }, 30000);
         });
       })();
     });
@@ -200,8 +212,12 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   // --- Listen for incoming calls on personal channel ---
   useEffect(() => {
     if (!userId) return;
-    const ch = supabase.channel(`user-calls-${userId}`);
+    console.log('[Call] Subscribing to personal call channel:', `user-calls-${userId}`);
+    const ch = supabase.channel(`user-calls-${userId}`, {
+      config: { broadcast: { self: false } },
+    });
     ch.on('broadcast', { event: 'call_offer' }, ({ payload }) => {
+      console.log('[Call] Received call_offer on personal channel', payload.callerName);
       if (stateRef.current !== 'idle') return;
       setIncomingCall({
         callerId: payload.senderId,
@@ -212,7 +228,9 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       });
       setCallState('incoming'); stateRef.current = 'incoming';
     });
-    ch.subscribe();
+    ch.subscribe((status) => {
+      console.log('[Call] Personal channel status:', status);
+    });
     return () => { supabase.removeChannel(ch); };
   }, [userId]);
 
