@@ -2,13 +2,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic } from 'lucide-react';
+import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic, Users } from 'lucide-react';
 import CallRoom from '@/components/CallRoom';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import MessageTicks from '@/components/MessageTicks';
+import RoomMembersPanel from '@/components/RoomMembersPanel';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function RoomChat() {
   const { id } = useParams();
