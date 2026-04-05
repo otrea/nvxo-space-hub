@@ -2,18 +2,24 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic } from 'lucide-react';
+import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic, Users } from 'lucide-react';
 import CallRoom from '@/components/CallRoom';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import MessageTicks from '@/components/MessageTicks';
+import RoomMembersPanel from '@/components/RoomMembersPanel';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function RoomChat() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, profile } = useCurrentUser();
+  const { appRole } = useAuth();
+  const isAdmin = appRole === 'admin' || appRole === 'superadmin';
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [memberCount, setMemberCount] = useState(0);
   const [input, setInput] = useState('');
   const [callActive, setCallActive] = useState(false);
   const [room, setRoom] = useState<any>(null);
@@ -42,11 +48,9 @@ export default function RoomChat() {
 
   useEffect(() => {
     if (!id) return;
-    // Fetch room
     supabase.from('rooms').select('*').eq('id', id).single().then(({ data }) => {
       if (data) setRoom(data);
     });
-    // Fetch messages
     const fetchMessages = async () => {
       const { data } = await supabase
         .from('messages')
@@ -56,7 +60,6 @@ export default function RoomChat() {
       if (data) setMessages(data);
     };
     fetchMessages();
-    // Fetch profiles
     supabase.from('profiles').select('*').then(({ data }) => {
       if (data) {
         const map = new Map<string, Profile>();
@@ -65,7 +68,11 @@ export default function RoomChat() {
       }
     });
 
-    // Realtime subscription for new messages
+    // Fetch member count
+    supabase.from('room_members').select('id', { count: 'exact', head: true }).eq('room_id', id).then(({ count }) => {
+      setMemberCount(count || 0);
+    });
+
     const channel = supabase
       .channel(`room-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${id}` }, (payload) => {
@@ -76,27 +83,21 @@ export default function RoomChat() {
     return () => { supabase.removeChannel(channel); };
   }, [id]);
 
-  // Track read receipts for room messages
   const [readReceipts, setReadReceipts] = useState<Map<string, boolean>>(new Map());
 
-  // Mark messages as read & fetch read receipts
   useEffect(() => {
     if (!id || !user) return;
     const markAndFetch = async () => {
-      // Get all message IDs in this room not sent by me
       const { data: msgs } = await supabase
         .from('messages')
         .select('id')
         .eq('room_id', id)
         .neq('sender_id', user.id);
       if (msgs && msgs.length > 0) {
-        const msgIds = msgs.map(m => m.id);
-        // Insert read receipts (ignore conflicts)
-        const inserts = msgIds.map(mid => ({ message_id: mid, user_id: user.id }));
+        const inserts = msgs.map(m => ({ message_id: m.id, user_id: user.id }));
         await supabase.from('message_reads').upsert(inserts, { onConflict: 'message_id,user_id', ignoreDuplicates: true });
       }
 
-      // Fetch read receipts for my messages
       const { data: myMsgs } = await supabase
         .from('messages')
         .select('id')
@@ -134,14 +135,17 @@ export default function RoomChat() {
     if (error) toast.error('Failed to send message');
     setInput('');
 
-    // Send push to other room members
-    if (!error && room?.members) {
-      const others = (room.members as string[]).filter((m: string) => m !== user.id);
-      others.forEach((uid: string) => {
-        supabase.functions.invoke('send-push', {
-          body: { recipientUserId: uid, title: profile.display_name, body: content.slice(0, 80) },
-        }).catch(() => {});
-      });
+    if (!error && id) {
+      // Send push to room members
+      const { data: rm } = await supabase.from('room_members').select('user_id').eq('room_id', id);
+      if (rm) {
+        const others = rm.filter(m => m.user_id !== user.id);
+        others.forEach(({ user_id }) => {
+          supabase.functions.invoke('send-push', {
+            body: { recipientUserId: user_id, title: profile.display_name, body: content.slice(0, 80) },
+          }).catch(() => {});
+        });
+      }
     }
   };
 
@@ -155,7 +159,6 @@ export default function RoomChat() {
       if (uploadError) throw uploadError;
       const { data: urlData } = supabase.storage.from('shared-files').getPublicUrl(path);
 
-      // Send as file message
       await supabase.from('messages').insert({
         room_id: id,
         sender_id: user.id,
@@ -167,7 +170,6 @@ export default function RoomChat() {
         file_name: file.name,
       });
 
-      // Save to shared_files
       await supabase.from('shared_files').insert({
         name: file.name,
         url: urlData.publicUrl,
@@ -195,6 +197,7 @@ export default function RoomChat() {
   return (
     <>
     {callActive && <CallRoom roomName={`room-${id}`} onLeave={() => setCallActive(false)} />}
+    {id && <RoomMembersPanel open={membersOpen} onClose={() => setMembersOpen(false)} roomId={id} isAdmin={isAdmin} />}
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
@@ -202,8 +205,9 @@ export default function RoomChat() {
         <span className="text-xl">{room.icon}</span>
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-bold text-foreground">{room.name}</h2>
-          <span className="text-[10px] text-muted-foreground">{(room.members || []).length} members</span>
+          <span className="text-[10px] text-muted-foreground">{memberCount} members</span>
         </div>
+        <button onClick={() => setMembersOpen(true)} className="text-muted-foreground hover:text-secondary p-1" aria-label="Members"><Users size={18} /></button>
         <button onClick={() => setCallActive(true)} className="text-muted-foreground hover:text-secondary"><Phone size={18} /></button>
         <button onClick={() => setCallActive(true)} className="text-muted-foreground hover:text-secondary"><Video size={18} /></button>
       </div>
@@ -265,4 +269,3 @@ export default function RoomChat() {
     </>
   );
 }
-
