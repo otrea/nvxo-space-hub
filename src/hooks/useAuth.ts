@@ -1,10 +1,10 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '@/data/mockData';
 import type { AppRole } from '@/data/mockData';
 
-const AUTH_TIMEOUT_MS = 5000;
+const AUTH_TIMEOUT_MS = 8000;
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
@@ -12,8 +12,9 @@ export function useAuth() {
   const [appRole, setAppRole] = useState<AppRole>('member');
   const [loading, setLoading] = useState(true);
   const initialized = useRef(false);
+  const fetchingRef = useRef(false);
 
-  const fetchProfile = async (userId: string) => {
+  const fetchProfile = useCallback(async (userId: string) => {
     try {
       const { data } = await supabase
         .from('profiles')
@@ -28,18 +29,25 @@ export function useAuth() {
     }
 
     try {
-      const { data: roleData } = await supabase
+      const { data: roleData, error } = await supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
       if (roleData) {
         setAppRole(roleData.role as AppRole);
+      } else {
+        // User has no role row — default gracefully
+        setAppRole('member');
+      }
+      if (error) {
+        console.warn('Role fetch error (non-fatal):', error.message);
       }
     } catch (err) {
       console.error('Failed to fetch role:', err);
+      setAppRole('member');
     }
-  };
+  }, []);
 
   const ensureProfile = async (u: User) => {
     try {
@@ -85,8 +93,25 @@ export function useAuth() {
     }
   };
 
+  const handleUser = useCallback(async (u: User | null) => {
+    setUser(u);
+    if (u) {
+      if (fetchingRef.current) return;
+      fetchingRef.current = true;
+      try {
+        await ensureProfile(u);
+        await fetchProfile(u.id);
+        setOnline(u.id, true); // fire and forget
+      } finally {
+        fetchingRef.current = false;
+      }
+    } else {
+      setProfile(null);
+      setAppRole('member');
+    }
+  }, [fetchProfile]);
+
   useEffect(() => {
-    // Timeout fallback: if loading hasn't resolved in AUTH_TIMEOUT_MS, force it
     const timeout = setTimeout(() => {
       if (loading) {
         console.warn('Auth loading timeout — forcing ready state');
@@ -94,19 +119,24 @@ export function useAuth() {
       }
     }, AUTH_TIMEOUT_MS);
 
+    // Flag to skip duplicate work from onAuthStateChange firing during init
+    let initDone = false;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (!initDone) return; // Skip — initAuth handles the first session
+      const u = session?.user ?? null;
+      await handleUser(u);
+      setLoading(false);
+    });
+
     const initAuth = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        const u = session?.user ?? null;
-        setUser(u);
-        if (u) {
-          await ensureProfile(u);
-          await fetchProfile(u.id);
-          setOnline(u.id, true); // fire and forget
-        }
+        await handleUser(session?.user ?? null);
       } catch (err) {
         console.error('Auth init error:', err);
       } finally {
+        initDone = true;
         if (!initialized.current) {
           initialized.current = true;
           setLoading(false);
@@ -114,23 +144,8 @@ export function useAuth() {
       }
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const u = session?.user ?? null;
-      setUser(u);
-      if (u) {
-        await ensureProfile(u);
-        await fetchProfile(u.id);
-        setOnline(u.id, true);
-      } else {
-        setProfile(null);
-        setAppRole('member');
-      }
-      setLoading(false);
-    });
-
     initAuth();
 
-    // Set offline on tab close
     const handleBeforeUnload = () => {
       const uid = user?.id;
       if (uid) {
