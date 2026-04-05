@@ -76,6 +76,46 @@ export default function RoomChat() {
     return () => { supabase.removeChannel(channel); };
   }, [id]);
 
+  // Track read receipts for room messages
+  const [readReceipts, setReadReceipts] = useState<Map<string, boolean>>(new Map());
+
+  // Mark messages as read & fetch read receipts
+  useEffect(() => {
+    if (!id || !user) return;
+    const markAndFetch = async () => {
+      // Get all message IDs in this room not sent by me
+      const { data: msgs } = await supabase
+        .from('messages')
+        .select('id')
+        .eq('room_id', id)
+        .neq('sender_id', user.id);
+      if (msgs && msgs.length > 0) {
+        const msgIds = msgs.map(m => m.id);
+        // Insert read receipts (ignore conflicts)
+        const inserts = msgIds.map(mid => ({ message_id: mid, user_id: user.id }));
+        await supabase.from('message_reads').upsert(inserts, { onConflict: 'message_id,user_id', ignoreDuplicates: true });
+      }
+
+      // Fetch read receipts for my messages
+      const { data: myMsgs } = await supabase
+        .from('messages')
+        .select('id')
+        .eq('room_id', id)
+        .eq('sender_id', user.id);
+      if (myMsgs && myMsgs.length > 0) {
+        const myIds = myMsgs.map(m => m.id);
+        const { data: reads } = await supabase
+          .from('message_reads')
+          .select('message_id')
+          .in('message_id', myIds);
+        const map = new Map<string, boolean>();
+        reads?.forEach(r => map.set(r.message_id, true));
+        setReadReceipts(map);
+      }
+    };
+    markAndFetch();
+  }, [id, user, messages.length]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
@@ -195,7 +235,10 @@ export default function RoomChat() {
                 ) : (
                   <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
                 )}
-                <p className="text-[9px] text-muted-foreground mt-1 text-right">{getRelativeTime(msg.created_at)}</p>
+                <p className="text-[9px] text-muted-foreground mt-1 text-right flex items-center justify-end gap-0.5">
+                  {getRelativeTime(msg.created_at)}
+                  {isSelf && <MessageTicks isRead={!!readReceipts.get(msg.id)} />}
+                </p>
               </div>
             </div>
           );
