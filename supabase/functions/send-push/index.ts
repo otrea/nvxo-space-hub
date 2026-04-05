@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
 
     const clientEmail = Deno.env.get("FIREBASE_CLIENT_EMAIL")!;
     const privateKey = Deno.env.get("FIREBASE_PRIVATE_KEY")!;
-    const projectId = "nvxo-spaces";
+    const projectId = "nvxo-spaces-92ab0";
 
     const accessToken = await getAccessToken(clientEmail, privateKey);
 
