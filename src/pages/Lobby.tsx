@@ -12,7 +12,8 @@ import { toast } from 'sonner';
 
 export default function Lobby() {
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  const { user, appRole } = useCurrentUser();
+  const isAdmin = appRole === 'admin' || appRole === 'superadmin';
   const [selectedMember, setSelectedMember] = useState<Profile | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
