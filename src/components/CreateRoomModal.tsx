@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { useCurrentUser } from '@/hooks/useProfile';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 const EMOJI_OPTIONS = ['🏢', '📈', '⚙️', '🔑', '📣', '💧', '🎯', '🚀', '💡', '🎨', '📊', '🔒', '💬', '🌍', '⚡', '🎉', '📝', '🧪', '🤝', '📦'];
@@ -14,6 +15,7 @@ interface CreateRoomModalProps {
 
 export default function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
   const { user } = useCurrentUser();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('🏢');
   const [description, setDescription] = useState('');
@@ -22,13 +24,13 @@ export default function CreateRoomModal({ open, onClose }: CreateRoomModalProps)
   const handleSave = async () => {
     if (!name.trim() || !user) return;
     setSaving(true);
-    const { error } = await supabase.from('rooms').insert({
+    const { data, error } = await supabase.from('rooms').insert({
       name: name.trim(),
       icon,
       description: description.trim(),
       created_by: user.id,
       members: [user.id],
-    } as any);
+    } as any).select().single();
     setSaving(false);
     if (error) {
       toast.error('Failed to create room');
@@ -38,6 +40,7 @@ export default function CreateRoomModal({ open, onClose }: CreateRoomModalProps)
       setIcon('🏢');
       setDescription('');
       onClose();
+      if (data) navigate(`/room/${data.id}`);
     }
   };
 
@@ -55,7 +58,7 @@ export default function CreateRoomModal({ open, onClose }: CreateRoomModalProps)
               <button onClick={onClose} className="text-muted-foreground"><X size={20} /></button>
             </div>
             <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Room Name</label>
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Room Name *</label>
               <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Design Team"
                 className="w-full bg-muted rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none" />
             </div>
@@ -75,7 +78,7 @@ export default function CreateRoomModal({ open, onClose }: CreateRoomModalProps)
             </div>
             <button onClick={handleSave} disabled={!name.trim() || saving}
               className="w-full bg-primary text-primary-foreground py-3 rounded-lg font-medium disabled:opacity-40 transition-opacity">
-              {saving ? 'Creating...' : 'Save'}
+              {saving ? 'Creating...' : 'Create Room'}
             </button>
           </motion.div>
         </motion.div>

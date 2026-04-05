@@ -6,6 +6,7 @@ import { MessageSquare, Phone, Video, X, Search, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCurrentUser } from '@/hooks/useProfile';
+import CreateRoomModal from '@/components/CreateRoomModal';
 
 export default function Lobby() {
   const navigate = useNavigate();
