@@ -39,6 +39,7 @@ export default function RoomChat() {
 
   const { recording, toggleRecording } = useVoiceRecorder({ userId: user?.id, onRecorded: onVoiceRecorded });
 
+  useEffect(() => {
     if (!id) return;
     // Fetch room
     supabase.from('rooms').select('*').eq('id', id).single().then(({ data }) => {
