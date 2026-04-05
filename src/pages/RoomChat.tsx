@@ -20,6 +20,7 @@ export default function RoomChat() {
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const messageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -188,13 +189,14 @@ export default function RoomChat() {
         <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
         <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="text-muted-foreground p-1"><Paperclip size={18} /></button>
         <input
+          ref={messageInputRef}
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && sendMessage()}
           placeholder="Message..."
           className="flex-1 bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none"
         />
-        <button className="text-muted-foreground p-1"><Smile size={18} /></button>
+        <button onClick={() => messageInputRef.current?.focus()} className="text-muted-foreground p-1" aria-label="Emoji"><Smile size={18} /></button>
         <button className="text-muted-foreground p-1"><Mic size={18} /></button>
         <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
