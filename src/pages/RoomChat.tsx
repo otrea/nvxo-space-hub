@@ -266,7 +266,7 @@ export default function RoomChat() {
                 <AvatarCircle initials={member.initials} colorClass={member.avatar_color} size="sm" showStatus={false} />
               )}
               <MessageContextMenu message={msg} isSelf={isSelf} onEditStart={handleEditStart} onHide={handleHide} hiddenIds={hiddenIds}>
-                <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
+                <div className={`max-w-[75%] w-fit ${isSelf ? 'bg-bubble-sent ml-auto' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
                   {!isSelf && <p className="text-[10px] text-nvxo-green font-medium mb-0.5">{msg.sender_name}</p>}
                   {msg.type === 'file' && msg.file_url ? (
                     <a href={msg.file_url} target="_blank" rel="noopener noreferrer" className={`text-sm underline ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</a>

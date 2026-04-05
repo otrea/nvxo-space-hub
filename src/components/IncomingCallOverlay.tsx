@@ -1,6 +1,8 @@
 import { PhoneOff, Phone } from 'lucide-react';
 import AvatarCircle from '@/components/AvatarCircle';
 import { motion } from 'framer-motion';
+import { useEffect } from 'react';
+import { startRingtone, stopRingtone } from '@/lib/ringtone';
 
 interface IncomingCallOverlayProps {
   callerName: string;

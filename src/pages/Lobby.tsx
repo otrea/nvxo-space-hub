@@ -45,6 +45,7 @@ export default function Lobby() {
         .from('messages')
         .select('*')
         .not('dm_id', 'is', null)
+        .like('dm_id', `%${user.id}%`)
         .order('created_at', { ascending: false })
         .limit(20);
       if (data) {
