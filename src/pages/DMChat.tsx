@@ -2,8 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { ArrowLeft, Phone, Video, Send, Paperclip, Smile, Mic } from 'lucide-react';
-import CallRoom from '@/components/CallRoom';
+import { ArrowLeft, Phone, Send, Paperclip, Smile, Mic } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
@@ -14,12 +13,15 @@ function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
 }
 
-export default function DMChat() {
+interface DMChatProps {
+  onCallUser?: (partnerId: string) => void;
+}
+
+export default function DMChat({ onCallUser }: DMChatProps) {
   const { id: partnerId } = useParams();
   const navigate = useNavigate();
   const { user, profile } = useCurrentUser();
   const [input, setInput] = useState('');
-  const [callActive, setCallActive] = useState(false);
   const [partner, setPartner] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -43,10 +45,8 @@ export default function DMChat() {
 
   const { recording, toggleRecording } = useVoiceRecorder({ userId: user?.id, onRecorded: onVoiceRecorded });
 
-
   useEffect(() => {
     if (!partnerId) return;
-    // Fetch partner profile
     supabase.from('profiles').select('*').eq('user_id', partnerId).single().then(({ data }) => {
       if (data) setPartner(data as unknown as Profile);
     });
@@ -54,7 +54,6 @@ export default function DMChat() {
 
   useEffect(() => {
     if (!dmId) return;
-    // Fetch messages
     const fetchMessages = async () => {
       const { data } = await supabase
         .from('messages')
@@ -65,7 +64,6 @@ export default function DMChat() {
     };
     fetchMessages();
 
-    // Realtime
     const channel = supabase
       .channel(`dm-${dmId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `dm_id=eq.${dmId}` }, (payload) => {
@@ -79,7 +77,6 @@ export default function DMChat() {
     return () => { supabase.removeChannel(channel); };
   }, [dmId]);
 
-  // Mark unread DM messages from partner as read
   useEffect(() => {
     if (!dmId || !user) return;
     const markRead = async () => {
@@ -111,7 +108,6 @@ export default function DMChat() {
     if (error) toast.error('Failed to send');
     setInput('');
 
-    // Send push to DM partner
     if (!error && partnerId) {
       supabase.functions.invoke('send-push', {
         body: { recipientUserId: partnerId, title: profile.display_name, body: content.slice(0, 80) },
@@ -123,9 +119,16 @@ export default function DMChat() {
 
   const isOnline = partner.is_online;
 
+  const handleCall = () => {
+    if (!partnerId || !isOnline) return;
+    if (onCallUser) {
+      onCallUser(partnerId);
+    } else {
+      toast.error('Calling not available');
+    }
+  };
+
   return (
-    <>
-    {callActive && user && partnerId && <CallRoom roomName={`dm-${[user.id, partnerId].sort().join('-')}`} onLeave={() => setCallActive(false)} />}
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
@@ -143,8 +146,7 @@ export default function DMChat() {
             </span>
           )}
         </div>
-        <button onClick={() => setCallActive(true)} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
-        <button onClick={() => setCallActive(true)} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Video size={18} /></button>
+        <button onClick={handleCall} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
       </div>
 
       {/* Messages */}
@@ -189,6 +191,5 @@ export default function DMChat() {
         <button onClick={sendMessage} className="bg-primary text-primary-foreground rounded-full p-2"><Send size={16} /></button>
       </div>
     </div>
-    </>
   );
 }
