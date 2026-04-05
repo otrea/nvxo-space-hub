@@ -2,7 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData';
 import AvatarCircle from '@/components/AvatarCircle';
-import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic, Users } from 'lucide-react';
+import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic, Users, X } from 'lucide-react';
 import CallRoom from '@/components/CallRoom';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
@@ -27,6 +27,8 @@ export default function RoomChat() {
   const [messages, setMessages] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<Map<string, Profile>>(new Map());
   const [uploading, setUploading] = useState(false);
+  const [editingMsg, setEditingMsg] = useState<any | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messageInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +71,6 @@ export default function RoomChat() {
       }
     });
 
-    // Fetch member count
     supabase.from('room_members').select('id', { count: 'exact', head: true }).eq('room_id', id).then(({ count }) => {
       setMemberCount(count || 0);
     });
@@ -78,6 +79,12 @@ export default function RoomChat() {
       .channel(`room-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${id}` }, (payload) => {
         setMessages(prev => [...prev, payload.new]);
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `room_id=eq.${id}` }, (payload) => {
+        setMessages(prev => prev.map(m => m.id === payload.new.id ? payload.new : m));
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `room_id=eq.${id}` }, (payload) => {
+        setMessages(prev => prev.filter(m => m.id !== (payload.old as any).id));
       })
       .subscribe();
 
@@ -122,9 +129,34 @@ export default function RoomChat() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
+  const handleEditStart = (msg: any) => {
+    setEditingMsg(msg);
+    setInput(msg.content);
+    messageInputRef.current?.focus();
+  };
+
+  const cancelEdit = () => {
+    setEditingMsg(null);
+    setInput('');
+  };
+
+  const handleHide = (msgId: string) => {
+    setHiddenIds(prev => new Set(prev).add(msgId));
+  };
+
   const sendMessage = async () => {
     if (!input.trim() || !user || !profile) return;
     const content = input.trim();
+
+    if (editingMsg) {
+      const { error } = await supabase.from('messages').update({ content }).eq('id', editingMsg.id);
+      if (error) toast.error('Failed to edit');
+      else toast.success('Message edited');
+      setEditingMsg(null);
+      setInput('');
+      return;
+    }
+
     const { error } = await supabase.from('messages').insert({
       room_id: id,
       sender_id: user.id,
@@ -137,7 +169,6 @@ export default function RoomChat() {
     setInput('');
 
     if (!error && id) {
-      // Send push to room members
       const { data: rm } = await supabase.from('room_members').select('user_id').eq('room_id', id);
       if (rm) {
         const others = rm.filter(m => m.user_id !== user.id);
@@ -226,6 +257,7 @@ export default function RoomChat() {
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages.map((msg) => {
+          if (hiddenIds.has(msg.id)) return null;
           const isSelf = msg.sender_id === user?.id;
           const member = profiles.get(msg.sender_id);
           return (
@@ -233,7 +265,7 @@ export default function RoomChat() {
               {!isSelf && member && (
                 <AvatarCircle initials={member.initials} colorClass={member.avatar_color} size="sm" showStatus={false} />
               )}
-              <MessageContextMenu message={msg} isSelf={isSelf}>
+              <MessageContextMenu message={msg} isSelf={isSelf} onEditStart={handleEditStart} onHide={handleHide} hiddenIds={hiddenIds}>
                 <div className={`max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
                   {!isSelf && <p className="text-[10px] text-nvxo-green font-medium mb-0.5">{msg.sender_name}</p>}
                   {msg.type === 'file' && msg.file_url ? (
@@ -252,6 +284,14 @@ export default function RoomChat() {
         })}
       </div>
 
+      {/* Edit banner */}
+      {editingMsg && (
+        <div className="flex items-center gap-2 px-3 py-1.5 border-t border-border bg-muted/50 text-xs text-muted-foreground">
+          <span className="flex-1 truncate">Editing: {editingMsg.content}</span>
+          <button onClick={cancelEdit}><X size={14} /></button>
+        </div>
+      )}
+
       {/* Input */}
       <div className="flex items-center gap-2 px-3 py-2 border-t border-border shrink-0 bg-card">
         <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
@@ -261,7 +301,7 @@ export default function RoomChat() {
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && sendMessage()}
-          placeholder="Message..."
+          placeholder={editingMsg ? 'Edit message…' : 'Message...'}
           className="flex-1 bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none"
         />
         <button onClick={() => messageInputRef.current?.focus()} className="text-muted-foreground p-1" aria-label="Emoji"><Smile size={18} /></button>
