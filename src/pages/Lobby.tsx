@@ -7,6 +7,8 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCurrentUser } from '@/hooks/useProfile';
 import CreateRoomModal from '@/components/CreateRoomModal';
+import SpeedDial from '@/components/SpeedDial';
+import { toast } from 'sonner';
 
 export default function Lobby() {
   const navigate = useNavigate();
