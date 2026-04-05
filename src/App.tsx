@@ -4,8 +4,11 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useCurrentUser } from "@/hooks/useProfile";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { useWebRTCCall } from "@/hooks/useWebRTCCall";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import AppLayout from "@/components/AppLayout";
+import IncomingCallOverlay from "@/components/IncomingCallOverlay";
+import ActiveCallOverlay from "@/components/ActiveCallOverlay";
 import Auth from "@/pages/Auth";
 import Lobby from "@/pages/Lobby";
 import Messages from "@/pages/Messages";
@@ -17,12 +20,38 @@ import Profile from "@/pages/Profile";
 import SettingsPage from "@/pages/Settings";
 import TeamManagement from "@/pages/TeamManagement";
 import NotFound from "@/pages/NotFound";
+import { AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import type { Profile as ProfileType } from "@/data/mockData";
 
 const queryClient = new QueryClient();
 
 function AppRoutes() {
-  const { user, loading } = useCurrentUser();
+  const { user, profile, loading } = useCurrentUser();
   usePushNotifications(user?.id);
+
+  const {
+    callState, incomingCall, remotePartnerId, duration,
+    callUser, acceptCall, declineCall, hangUp,
+  } = useWebRTCCall({
+    userId: user?.id,
+    userName: (profile as any)?.display_name,
+    userAvatar: (profile as any)?.avatar_color,
+    userInitials: (profile as any)?.initials,
+  });
+
+  // Fetch partner profile for active/outgoing calls
+  const [callPartner, setCallPartner] = useState<ProfileType | null>(null);
+  useEffect(() => {
+    if (remotePartnerId) {
+      supabase.from('profiles').select('*').eq('user_id', remotePartnerId).single().then(({ data }) => {
+        if (data) setCallPartner(data as unknown as ProfileType);
+      });
+    } else {
+      setCallPartner(null);
+    }
+  }, [remotePartnerId]);
 
   if (loading) {
     return (
@@ -35,18 +64,51 @@ function AppRoutes() {
   if (!user) return <Auth />;
 
   return (
-    <Routes>
-      <Route path="/" element={<AppLayout><Lobby /></AppLayout>} />
-      <Route path="/messages" element={<AppLayout><Messages /></AppLayout>} />
-      <Route path="/room/:id" element={<AppLayout><RoomChat /></AppLayout>} />
-      <Route path="/dm/:id" element={<AppLayout><DMChat /></AppLayout>} />
-      <Route path="/files" element={<AppLayout><Files /></AppLayout>} />
-      <Route path="/calls" element={<AppLayout><Calls /></AppLayout>} />
-      <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
-      <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
-      <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <>
+      <AnimatePresence>
+        {callState === 'incoming' && incomingCall && (
+          <IncomingCallOverlay
+            callerName={incomingCall.callerName}
+            callerInitials={incomingCall.callerInitials}
+            callerAvatar={incomingCall.callerAvatar}
+            onAccept={acceptCall}
+            onDecline={declineCall}
+          />
+        )}
+        {callState === 'outgoing' && callPartner && (
+          <ActiveCallOverlay
+            partnerName={callPartner.display_name}
+            partnerInitials={callPartner.initials}
+            partnerAvatar={callPartner.avatar_color}
+            duration={0}
+            onHangUp={hangUp}
+            isOutgoing
+          />
+        )}
+        {callState === 'connected' && callPartner && (
+          <ActiveCallOverlay
+            partnerName={callPartner.display_name}
+            partnerInitials={callPartner.initials}
+            partnerAvatar={callPartner.avatar_color}
+            duration={duration}
+            onHangUp={hangUp}
+          />
+        )}
+      </AnimatePresence>
+
+      <Routes>
+        <Route path="/" element={<AppLayout><Lobby /></AppLayout>} />
+        <Route path="/messages" element={<AppLayout><Messages /></AppLayout>} />
+        <Route path="/room/:id" element={<AppLayout><RoomChat /></AppLayout>} />
+        <Route path="/dm/:id" element={<AppLayout><DMChat onCallUser={callUser} /></AppLayout>} />
+        <Route path="/files" element={<AppLayout><Files /></AppLayout>} />
+        <Route path="/calls" element={<AppLayout><Calls /></AppLayout>} />
+        <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
+        <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
+        <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
 }
 
