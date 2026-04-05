@@ -271,7 +271,7 @@ export default function RoomChat() {
                   {msg.type === 'file' && msg.file_url ? (
                     <a href={msg.file_url} target="_blank" rel="noopener noreferrer" className={`text-sm underline ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</a>
                   ) : (
-                    <p className={`text-sm ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
+                    <p className={`text-sm break-words ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
                   )}
                   <p className="text-[9px] text-muted-foreground mt-1 text-right flex items-center justify-end gap-0.5">
                     {getRelativeTime(msg.created_at)}
