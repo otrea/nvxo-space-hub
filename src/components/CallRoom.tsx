@@ -13,7 +13,7 @@ export default function CallRoom({ roomName, onLeave }: CallRoomProps) {
   const [callObject, setCallObject] = useState<DailyCall | null>(null);
   const [participants, setParticipants] = useState<Map<string, DailyParticipant>>(new Map());
   const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
+  const [camOn, setCamOn] = useState(false);
   const [screenShare, setScreenShare] = useState(false);
   const [joining, setJoining] = useState(true);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -36,7 +36,7 @@ export default function CallRoom({ roomName, onLeave }: CallRoomProps) {
 
         co = DailyIframe.createCallObject({
           audioSource: true,
-          videoSource: true,
+          videoSource: false,
         });
 
         co.on('joined-meeting', () => { if (co) updateParticipants(co); setJoining(false); });
