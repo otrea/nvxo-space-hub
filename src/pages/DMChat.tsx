@@ -76,6 +76,20 @@ export default function DMChat() {
     return () => { supabase.removeChannel(channel); };
   }, [dmId]);
 
+  // Mark unread DM messages from partner as read
+  useEffect(() => {
+    if (!dmId || !user) return;
+    const markRead = async () => {
+      await supabase
+        .from('messages')
+        .update({ read_at: new Date().toISOString() })
+        .eq('dm_id', dmId)
+        .neq('sender_id', user.id)
+        .is('read_at', null);
+    };
+    markRead();
+  }, [dmId, user, messages]);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
