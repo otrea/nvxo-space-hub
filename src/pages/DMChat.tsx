@@ -21,6 +21,7 @@ export default function DMChat() {
   const [partner, setPartner] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const messageInputRef = useRef<HTMLInputElement>(null);
 
   const dmId = user && partnerId ? getDmId(user.id, partnerId) : '';
 
