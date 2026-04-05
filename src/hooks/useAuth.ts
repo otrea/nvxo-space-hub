@@ -76,11 +76,20 @@ export function useAuth() {
             is_online: true,
             job_title: '',
           } as any, { onConflict: 'user_id' });
+        }
 
-          await supabase.from('user_roles').upsert({
+        // Only insert default role if user has NO role at all — never overwrite existing roles
+        const { data: existingRole } = await supabase
+          .from('user_roles')
+          .select('id')
+          .eq('user_id', u.id)
+          .maybeSingle();
+
+        if (!existingRole) {
+          await supabase.from('user_roles').insert({
             user_id: u.id,
             role: 'member' as any,
-          } as any, { onConflict: 'user_id' });
+          } as any);
         }
       } catch (err) {
         console.error('Profile upsert failed (non-blocking):', err);

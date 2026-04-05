@@ -15,39 +15,91 @@ export default function Messages() {
   const [searchQuery, setSearchQuery] = useState('');
   const [createRoomOpen, setCreateRoomOpen] = useState(false);
   const [rooms, setRooms] = useState<any[]>([]);
+  const [roomMemberCounts, setRoomMemberCounts] = useState<Map<string, number>>(new Map());
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [dmList, setDmList] = useState<any[]>([]);
+  const [latestRoomMessages, setLatestRoomMessages] = useState<Map<string, any>>(new Map());
 
   const canCreateRoom = appRole === 'admin' || appRole === 'superadmin';
 
-  useEffect(() => {
-    const fetchRooms = async () => {
-      const { data } = await supabase.from('rooms').select('*').order('name');
-      if (data) setRooms(data);
-    };
-    const fetchProfiles = async () => {
-      const { data } = await supabase.from('profiles').select('*').order('display_name');
-      if (data) setProfiles(data as unknown as Profile[]);
-    };
-    const fetchDMs = async () => {
-      if (!user) return;
-      const { data } = await supabase
-        .from('messages')
-        .select('*')
-        .not('dm_id', 'is', null)
-        .order('created_at', { ascending: false })
-        .limit(50);
-      if (data) {
-        const convMap = new Map<string, any>();
-        for (const msg of data) {
-          if (!convMap.has(msg.dm_id!)) convMap.set(msg.dm_id!, msg);
-        }
-        setDmList(Array.from(convMap.values()));
+  const fetchRooms = async () => {
+    const { data } = await supabase.from('rooms').select('*').order('name');
+    if (data) setRooms(data);
+  };
+
+  const fetchRoomMemberCounts = async () => {
+    const { data } = await supabase.from('room_members').select('room_id');
+    if (data) {
+      const counts = new Map<string, number>();
+      data.forEach(rm => counts.set(rm.room_id, (counts.get(rm.room_id) || 0) + 1));
+      setRoomMemberCounts(counts);
+    }
+  };
+
+  const fetchLatestRoomMessages = async () => {
+    // Get latest message per room
+    const { data } = await supabase
+      .from('messages')
+      .select('*')
+      .not('room_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (data) {
+      const map = new Map<string, any>();
+      for (const msg of data) {
+        if (msg.room_id && !map.has(msg.room_id)) map.set(msg.room_id, msg);
       }
-    };
+      setLatestRoomMessages(map);
+    }
+  };
+
+  const fetchProfiles = async () => {
+    const { data } = await supabase.from('profiles').select('*').order('display_name');
+    if (data) setProfiles(data as unknown as Profile[]);
+  };
+
+  const fetchDMs = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('messages')
+      .select('*')
+      .not('dm_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (data) {
+      const convMap = new Map<string, any>();
+      for (const msg of data) {
+        if (!convMap.has(msg.dm_id!)) convMap.set(msg.dm_id!, msg);
+      }
+      setDmList(Array.from(convMap.values()));
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+
     fetchRooms();
+    fetchRoomMemberCounts();
+    fetchLatestRoomMessages();
     fetchProfiles();
     fetchDMs();
+
+    // Realtime subscriptions
+    const roomsChannel = supabase
+      .channel('messages-page-rooms')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
+        fetchRooms();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members' }, () => {
+        fetchRoomMemberCounts();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
+        fetchLatestRoomMessages();
+        fetchDMs();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(roomsChannel); };
   }, [user]);
 
   const getDMPartner = (dmId: string, senderId: string) => {
@@ -96,18 +148,24 @@ export default function Messages() {
               <Plus size={20} /><span className="text-sm font-medium">Create Room</span>
             </button>
           )}
-          {filteredRooms.map((room) => (
-            <button key={room.id} onClick={() => navigate(`/room/${room.id}`)} className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted/50 transition-colors">
-              <span className="text-2xl">{room.icon}</span>
-              <div className="flex-1 min-w-0 text-left">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-foreground">{room.name}</span>
-                  <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><Users size={10} /> {(room.members || []).length}</span>
+          {filteredRooms.map((room) => {
+            const lastMsg = latestRoomMessages.get(room.id);
+            const memberCount = roomMemberCounts.get(room.id) || 0;
+            return (
+              <button key={room.id} onClick={() => navigate(`/room/${room.id}`)} className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-muted/50 transition-colors">
+                <span className="text-2xl">{room.icon}</span>
+                <div className="flex-1 min-w-0 text-left">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-foreground">{room.name}</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><Users size={10} /> {memberCount}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {lastMsg ? `${lastMsg.sender_name}: ${lastMsg.content}` : (room.description || 'No messages yet')}
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground truncate">{room.description}</p>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       )}
 
