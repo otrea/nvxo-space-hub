@@ -13,6 +13,11 @@ interface IncomingCallOverlayProps {
 }
 
 export default function IncomingCallOverlay({ callerName, callerInitials, callerAvatar, onAccept, onDecline }: IncomingCallOverlayProps) {
+  useEffect(() => {
+    startRingtone();
+    return () => stopRingtone();
+  }, []);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
