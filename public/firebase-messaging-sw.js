@@ -4,7 +4,9 @@ importScripts('https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-comp
 
 firebase.initializeApp({
   apiKey: 'placeholder-api-key',
-  projectId: 'nvxo-spaces',
+  authDomain: 'nvxo-spaces-92ab0.firebaseapp.com',
+  projectId: 'nvxo-spaces-92ab0',
+  storageBucket: 'nvxo-spaces-92ab0.firebasestorage.app',
   messagingSenderId: '632374357439',
   appId: '1:632374357439:web:placeholder',
 });
