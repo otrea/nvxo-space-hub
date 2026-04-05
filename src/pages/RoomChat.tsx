@@ -4,9 +4,10 @@ import { getRelativeTime, type Profile, type UserStatus } from '@/data/mockData'
 import AvatarCircle from '@/components/AvatarCircle';
 import { ArrowLeft, Phone, Video, Pin, Send, Paperclip, Smile, Mic } from 'lucide-react';
 import CallRoom from '@/components/CallRoom';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
+import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 
 export default function RoomChat() {
   const { id } = useParams();
