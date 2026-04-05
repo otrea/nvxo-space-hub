@@ -6,6 +6,7 @@ import { MessageSquare, Phone, Video, X, Search, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCurrentUser } from '@/hooks/useProfile';
+import CreateRoomModal from '@/components/CreateRoomModal';
 
 export default function Lobby() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function Lobby() {
   const [onlineMembers, setOnlineMembers] = useState<Profile[]>([]);
   const [rooms, setRooms] = useState<any[]>([]);
   const [recentConvos, setRecentConvos] = useState<any[]>([]);
+  const [createRoomOpen, setCreateRoomOpen] = useState(false);
 
   useEffect(() => {
     // Fetch online profiles
@@ -138,7 +140,12 @@ export default function Lobby() {
 
       {/* Recent Rooms */}
       <section>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Rooms</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Recent Rooms</h2>
+          <button onClick={() => setCreateRoomOpen(true)} className="flex items-center gap-1 text-xs font-medium text-primary">
+            <Plus size={14} /> New Room
+          </button>
+        </div>
         <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
           {recentRooms.map((room) => (
             <button
@@ -151,11 +158,11 @@ export default function Lobby() {
             </button>
           ))}
           <button
-            onClick={() => navigate('/messages')}
+            onClick={() => setCreateRoomOpen(true)}
             className="flex flex-col items-center justify-center min-w-[80px] bg-card rounded-xl p-3 text-muted-foreground hover:text-foreground transition-colors"
           >
             <Plus size={24} />
-            <span className="text-[10px] mt-1">All Rooms</span>
+            <span className="text-[10px] mt-1">Create</span>
           </button>
         </div>
       </section>
@@ -247,6 +254,17 @@ export default function Lobby() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Create Room Modal */}
+      <CreateRoomModal open={createRoomOpen} onClose={() => setCreateRoomOpen(false)} />
+
+      {/* Floating Action Button */}
+      <button
+        onClick={() => setCreateRoomOpen(true)}
+        className="fixed bottom-20 right-4 max-w-[430px] bg-primary text-primary-foreground w-14 h-14 rounded-full shadow-lg flex items-center justify-center z-40 active:scale-95 transition-transform"
+        aria-label="Create Room"
+      >
+        <Plus size={24} />
+      </button>
     </div>
   );
 }
