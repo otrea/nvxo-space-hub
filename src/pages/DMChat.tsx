@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
+import MessageTicks from '@/components/MessageTicks';
 
 function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
