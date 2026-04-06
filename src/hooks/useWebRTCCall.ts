@@ -9,6 +9,7 @@ const ICE_SERVERS: RTCConfiguration = {
   ],
 };
 
+export type CallType = 'voice' | 'video';
 type CallState = 'idle' | 'outgoing' | 'incoming' | 'connected';
 
 interface CallInfo {
@@ -16,6 +17,7 @@ interface CallInfo {
   callerName: string;
   callerAvatar: string;
   callerInitials: string;
+  callType: CallType;
   sdp?: RTCSessionDescriptionInit;
 }
 
@@ -32,9 +34,12 @@ function getCallChannel(a: string, b: string) {
 
 export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: UseWebRTCCallOptions) {
   const [callState, setCallState] = useState<CallState>('idle');
+  const [callType, setCallType] = useState<CallType>('voice');
   const [incomingCall, setIncomingCall] = useState<CallInfo | null>(null);
   const [remotePartnerId, setRemotePartnerId] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -52,6 +57,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
     setCallState('idle'); setIncomingCall(null); setRemotePartnerId(null); setDuration(0);
+    setLocalStream(null); setRemoteStream(null); setCallType('voice');
     stateRef.current = 'idle';
   }, []);
 
@@ -60,11 +66,18 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     timerRef.current = setInterval(() => setDuration(d => d + 1), 1000);
   }, []);
 
-  const getMic = useCallback(async () => {
+  const getMedia = useCallback(async (type: CallType) => {
     try {
-      localStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const constraints: MediaStreamConstraints = { audio: true };
+      if (type === 'video') constraints.video = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      localStreamRef.current = stream;
+      setLocalStream(stream);
       return true;
-    } catch { toast.error('Microphone access denied'); return false; }
+    } catch {
+      toast.error(type === 'video' ? 'Camera/microphone access denied' : 'Microphone access denied');
+      return false;
+    }
   }, []);
 
   const flushIceBuffer = useCallback(async (pc: RTCPeerConnection) => {
@@ -85,9 +98,14 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       }
     };
 
+    const remoteMs = new MediaStream();
+    setRemoteStream(remoteMs);
     pc.ontrack = (e) => {
+      e.streams[0].getTracks().forEach(track => remoteMs.addTrack(track));
+      setRemoteStream(new MediaStream(remoteMs.getTracks()));
+      // Also play audio
       const audio = new Audio();
-      audio.srcObject = e.streams[0];
+      audio.srcObject = new MediaStream(remoteMs.getAudioTracks());
       audio.autoplay = true;
       audio.play().catch(() => {});
     };
@@ -102,7 +120,6 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       if (payload.senderId === partnerId) cleanup();
     });
 
-    // Buffer ICE candidates if remoteDescription not yet set
     channel.on('broadcast', { event: 'ice_candidate' }, async ({ payload }) => {
       if (payload.senderId !== partnerId) return;
       if (pc.remoteDescription) {
@@ -116,18 +133,19 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   }, [userId, cleanup]);
 
   // --- Initiate call ---
-  const callUser = useCallback(async (partnerId: string) => {
+  const callUser = useCallback(async (partnerId: string, type: CallType = 'voice') => {
     if (!userId || !userName || stateRef.current !== 'idle') return;
-    if (!(await getMic())) return;
+    if (!(await getMedia(type))) return;
 
+    setCallType(type);
     setCallState('outgoing'); setRemotePartnerId(partnerId); stateRef.current = 'outgoing';
 
     supabase.functions.invoke('send-push', {
       body: {
         recipientUserId: partnerId,
         title: `${userName} is calling...`,
-        body: 'Tap to answer the call',
-        data: { type: 'incoming_call', callerId: userId, callerName: userName },
+        body: type === 'video' ? 'Incoming video call' : 'Tap to answer the call',
+        data: { type: 'incoming_call', callerId: userId, callerName: userName, callType: type },
       },
     }).catch((err) => console.warn('[Call] Push notification failed:', err));
 
@@ -139,7 +157,6 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     channel.on('broadcast', { event: 'call_answer' }, async ({ payload }) => {
       if (payload.senderId === partnerId) {
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-        // Flush any buffered ICE candidates now
         await flushIceBuffer(pc);
         setCallState('connected'); stateRef.current = 'connected'; startTimer();
       }
@@ -156,19 +173,16 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         await pc.setLocalDescription(offer);
 
         const offerPayload = {
-          sdp: offer, senderId: userId,
+          sdp: offer, senderId: userId, callType: type,
           callerName: userName, callerAvatar: userAvatar || '', callerInitials: userInitials || '',
         };
 
         channel.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
 
-        console.log('[Call] Subscribing to partner notification channel:', `user-calls-${partnerId}`);
         const pCh = supabase.channel(`user-calls-${partnerId}`);
         pCh.subscribe((s) => {
-          console.log('[Call] Partner notification channel status:', s);
           if (s !== 'SUBSCRIBED') return;
           const doSend = () => {
-            console.log('[Call] Sending call_offer to partner channel');
             pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
           };
           doSend();
@@ -180,13 +194,14 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         });
       })();
     });
-  }, [userId, userName, userAvatar, userInitials, getMic, makePc, cleanup, startTimer, flushIceBuffer]);
+  }, [userId, userName, userAvatar, userInitials, getMedia, makePc, cleanup, startTimer, flushIceBuffer]);
 
   // --- Accept incoming ---
   const acceptCall = useCallback(async () => {
     if (!incomingCall || !userId || stateRef.current !== 'incoming') return;
-    if (!(await getMic())) { cleanup(); return; }
+    if (!(await getMedia(incomingCall.callType))) { cleanup(); return; }
 
+    setCallType(incomingCall.callType);
     const partnerId = incomingCall.callerId;
     const channelName = getCallChannel(userId, partnerId);
     const channel = supabase.channel(channelName);
@@ -199,7 +214,6 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       (async () => {
         if (incomingCall.sdp) {
           await pc.setRemoteDescription(new RTCSessionDescription(incomingCall.sdp));
-          // Flush any ICE candidates that arrived before remoteDescription was set
           await flushIceBuffer(pc);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
@@ -208,7 +222,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         }
       })();
     });
-  }, [incomingCall, userId, getMic, makePc, cleanup, startTimer, flushIceBuffer]);
+  }, [incomingCall, userId, getMedia, makePc, cleanup, startTimer, flushIceBuffer]);
 
   // --- Decline ---
   const declineCall = useCallback(() => {
@@ -232,30 +246,63 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     cleanup();
   }, [userId, cleanup]);
 
+  // --- Toggle camera mid-call ---
+  const toggleCamera = useCallback(async () => {
+    const pc = pcRef.current;
+    if (!pc) return;
+    const videoTrack = localStreamRef.current?.getVideoTracks()[0];
+    if (videoTrack) {
+      videoTrack.stop();
+      pc.getSenders().forEach(s => { if (s.track?.kind === 'video') pc.removeTrack(s); });
+      localStreamRef.current = new MediaStream(localStreamRef.current!.getAudioTracks());
+      setLocalStream(localStreamRef.current);
+      setCallType('voice');
+    } else {
+      try {
+        const vs = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+        const newTrack = vs.getVideoTracks()[0];
+        const newStream = new MediaStream([...localStreamRef.current!.getAudioTracks(), newTrack]);
+        localStreamRef.current = newStream;
+        setLocalStream(newStream);
+        pc.addTrack(newTrack, newStream);
+        setCallType('video');
+      } catch { toast.error('Camera access denied'); }
+    }
+  }, []);
+
+  // --- Toggle mic mid-call ---
+  const toggleMic = useCallback(() => {
+    const audioTrack = localStreamRef.current?.getAudioTracks()[0];
+    if (audioTrack) {
+      audioTrack.enabled = !audioTrack.enabled;
+    }
+  }, []);
+
   // --- Listen for incoming calls on personal channel ---
   useEffect(() => {
     if (!userId) return;
-    console.log('[Call] Subscribing to personal call channel:', `user-calls-${userId}`);
     const ch = supabase.channel(`user-calls-${userId}`, {
       config: { broadcast: { self: false } },
     });
     ch.on('broadcast', { event: 'call_offer' }, ({ payload }) => {
-      console.log('[Call] Received call_offer on personal channel', payload.callerName);
       if (stateRef.current !== 'idle') return;
       setIncomingCall({
         callerId: payload.senderId,
         callerName: payload.callerName,
         callerAvatar: payload.callerAvatar,
         callerInitials: payload.callerInitials,
+        callType: payload.callType || 'voice',
         sdp: payload.sdp,
       });
       setCallState('incoming'); stateRef.current = 'incoming';
     });
-    ch.subscribe((status) => {
-      console.log('[Call] Personal channel status:', status);
-    });
+    ch.subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [userId]);
 
-  return { callState, incomingCall, remotePartnerId, duration, callUser, acceptCall, declineCall, hangUp };
+  return {
+    callState, callType, incomingCall, remotePartnerId, duration,
+    localStream, remoteStream,
+    callUser, acceptCall, declineCall, hangUp, toggleCamera, toggleMic,
+  };
 }
