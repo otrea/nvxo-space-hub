@@ -56,6 +56,8 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
+    // Clean up any remote audio elements we appended
+    document.querySelectorAll('audio[data-webrtc-remote]').forEach(el => el.remove());
     setCallState('idle'); setIncomingCall(null); setRemotePartnerId(null); setDuration(0);
     setLocalStream(null); setRemoteStream(null); setCallType('voice');
     stateRef.current = 'idle';
@@ -98,16 +100,22 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       }
     };
 
+    // Create a persistent audio element for remote audio (iOS compatible)
+    // iOS blocks new Audio() inside callbacks; reuse a single element
+    const remoteAudioEl = document.createElement('audio');
+    remoteAudioEl.autoplay = true;
+    remoteAudioEl.playsInline = true;
+    remoteAudioEl.setAttribute('webkit-playsinline', 'true');
+    document.body.appendChild(remoteAudioEl);
+
     const remoteMs = new MediaStream();
     setRemoteStream(remoteMs);
     pc.ontrack = (e) => {
       e.streams[0].getTracks().forEach(track => remoteMs.addTrack(track));
       setRemoteStream(new MediaStream(remoteMs.getTracks()));
-      // Also play audio
-      const audio = new Audio();
-      audio.srcObject = new MediaStream(remoteMs.getAudioTracks());
-      audio.autoplay = true;
-      audio.play().catch(() => {});
+      // Set audio srcObject on the persistent element
+      remoteAudioEl.srcObject = new MediaStream(remoteMs.getAudioTracks());
+      remoteAudioEl.play().catch(() => {});
     };
 
     pc.onconnectionstatechange = () => {
