@@ -104,8 +104,9 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     // iOS blocks new Audio() inside callbacks; reuse a single element
     const remoteAudioEl = document.createElement('audio');
     remoteAudioEl.autoplay = true;
-    remoteAudioEl.playsInline = true;
+    (remoteAudioEl as any).playsInline = true;
     remoteAudioEl.setAttribute('webkit-playsinline', 'true');
+    remoteAudioEl.setAttribute('data-webrtc-remote', 'true');
     document.body.appendChild(remoteAudioEl);
 
     const remoteMs = new MediaStream();
