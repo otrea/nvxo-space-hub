@@ -177,7 +177,7 @@ export default function DMChat({ onCallUser }: DMChatProps) {
             </span>
           )}
         </div>
-        <button data-call-btn onClick={handleCall} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
+        <button onClick={handleCall} disabled={!isOnline} className="text-muted-foreground disabled:opacity-30 p-1"><Phone size={18} /></button>
       </div>
 
       {/* Messages */}
