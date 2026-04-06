@@ -108,6 +108,16 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
 
     setCallState('outgoing'); setRemotePartnerId(partnerId); stateRef.current = 'outgoing';
 
+    // Send push notification for incoming call
+    supabase.functions.invoke('send-push', {
+      body: {
+        recipientUserId: partnerId,
+        title: `${userName} is calling...`,
+        body: 'Tap to answer the call',
+        data: { type: 'incoming_call', callerId: userId, callerName: userName },
+      },
+    }).catch((err) => console.warn('[Call] Push notification failed:', err));
+
     const channelName = getCallChannel(userId, partnerId);
     const channel = supabase.channel(channelName);
     channelRef.current = channel;

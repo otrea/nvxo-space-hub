@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { recipientUserId, title, body } = await req.json();
+    const { recipientUserId, title, body, data } = await req.json();
     if (!recipientUserId || !title) {
       return new Response(
         JSON.stringify({ error: "recipientUserId and title required" }),
@@ -122,6 +122,14 @@ Deno.serve(async (req) => {
           message: {
             token: profile.fcm_token,
             notification: { title, body: body || "" },
+            data: data || {},
+            android: {
+              priority: "high",
+            },
+            webpush: {
+              headers: { Urgency: "high" },
+              fcm_options: { link: "/" },
+            },
           },
         }),
       }
