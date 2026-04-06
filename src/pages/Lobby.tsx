@@ -257,7 +257,7 @@ export default function Lobby({ onCallUser }: LobbyProps) {
                   <Phone size={18} />
                 </button>
                 <button
-                  onClick={() => { setSelectedMember(null); if (onCallUser) onCallUser(selectedMember.user_id); else navigate(`/dm/${selectedMember.user_id}`); }}
+                  onClick={() => { setSelectedMember(null); toast.info('Video calls coming soon'); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >

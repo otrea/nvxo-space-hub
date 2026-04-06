@@ -41,6 +41,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stateRef = useRef<CallState>('idle');
+  const iceCandidateBuffer = useRef<RTCIceCandidateInit[]>([]);
 
   useEffect(() => { stateRef.current = callState; }, [callState]);
 
@@ -49,6 +50,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     pcRef.current?.close(); pcRef.current = null;
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
+    iceCandidateBuffer.current = [];
     setCallState('idle'); setIncomingCall(null); setRemotePartnerId(null); setDuration(0);
     stateRef.current = 'idle';
   }, []);
@@ -65,9 +67,17 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     } catch { toast.error('Microphone access denied'); return false; }
   }, []);
 
+  const flushIceBuffer = useCallback(async (pc: RTCPeerConnection) => {
+    const buffered = iceCandidateBuffer.current.splice(0);
+    for (const c of buffered) {
+      try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+    }
+  }, []);
+
   const makePc = useCallback((channel: ReturnType<typeof supabase.channel>, partnerId: string) => {
     const pc = new RTCPeerConnection(ICE_SERVERS);
     pcRef.current = pc;
+    iceCandidateBuffer.current = [];
 
     pc.onicecandidate = (e) => {
       if (e.candidate) {
@@ -88,13 +98,17 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
 
     localStreamRef.current?.getTracks().forEach(track => pc.addTrack(track, localStreamRef.current!));
 
-    // Listen for end/decline on channel
     channel.on('broadcast', { event: 'call_end' }, ({ payload }) => {
       if (payload.senderId === partnerId) cleanup();
     });
+
+    // Buffer ICE candidates if remoteDescription not yet set
     channel.on('broadcast', { event: 'ice_candidate' }, async ({ payload }) => {
-      if (payload.senderId === partnerId && pc.remoteDescription) {
+      if (payload.senderId !== partnerId) return;
+      if (pc.remoteDescription) {
         try { await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch {}
+      } else {
+        iceCandidateBuffer.current.push(payload.candidate);
       }
     });
 
@@ -108,7 +122,6 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
 
     setCallState('outgoing'); setRemotePartnerId(partnerId); stateRef.current = 'outgoing';
 
-    // Send push notification for incoming call
     supabase.functions.invoke('send-push', {
       body: {
         recipientUserId: partnerId,
@@ -126,6 +139,8 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     channel.on('broadcast', { event: 'call_answer' }, async ({ payload }) => {
       if (payload.senderId === partnerId) {
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        // Flush any buffered ICE candidates now
+        await flushIceBuffer(pc);
         setCallState('connected'); stateRef.current = 'connected'; startTimer();
       }
     });
@@ -145,16 +160,13 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
           callerName: userName, callerAvatar: userAvatar || '', callerInitials: userInitials || '',
         };
 
-        // Send on signaling channel
         channel.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
 
-        // Notify partner's personal channel with retries
         console.log('[Call] Subscribing to partner notification channel:', `user-calls-${partnerId}`);
         const pCh = supabase.channel(`user-calls-${partnerId}`);
         pCh.subscribe((s) => {
           console.log('[Call] Partner notification channel status:', s);
           if (s !== 'SUBSCRIBED') return;
-          // Send immediately then retry every 2s while still outgoing
           const doSend = () => {
             console.log('[Call] Sending call_offer to partner channel');
             pCh.send({ type: 'broadcast', event: 'call_offer', payload: offerPayload });
@@ -164,12 +176,11 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
             if (stateRef.current !== 'outgoing') { clearInterval(retryId); supabase.removeChannel(pCh); return; }
             doSend();
           }, 2000);
-          // Stop retrying after 30s
           setTimeout(() => { clearInterval(retryId); supabase.removeChannel(pCh); }, 30000);
         });
       })();
     });
-  }, [userId, userName, userAvatar, userInitials, getMic, makePc, cleanup, startTimer]);
+  }, [userId, userName, userAvatar, userInitials, getMic, makePc, cleanup, startTimer, flushIceBuffer]);
 
   // --- Accept incoming ---
   const acceptCall = useCallback(async () => {
@@ -188,6 +199,8 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       (async () => {
         if (incomingCall.sdp) {
           await pc.setRemoteDescription(new RTCSessionDescription(incomingCall.sdp));
+          // Flush any ICE candidates that arrived before remoteDescription was set
+          await flushIceBuffer(pc);
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
           channel.send({ type: 'broadcast', event: 'call_answer', payload: { sdp: answer, senderId: userId } });
@@ -195,7 +208,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         }
       })();
     });
-  }, [incomingCall, userId, getMic, makePc, cleanup, startTimer]);
+  }, [incomingCall, userId, getMic, makePc, cleanup, startTimer, flushIceBuffer]);
 
   // --- Decline ---
   const declineCall = useCallback(() => {
