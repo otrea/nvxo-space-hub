@@ -10,6 +10,7 @@ import AppLayout from "@/components/AppLayout";
 import IncomingCallOverlay from "@/components/IncomingCallOverlay";
 import ActiveCallOverlay from "@/components/ActiveCallOverlay";
 import Auth from "@/pages/Auth";
+import ResetPassword from "@/pages/ResetPassword";
 import Lobby from "@/pages/Lobby";
 import Messages from "@/pages/Messages";
 import RoomChat from "@/pages/RoomChat";
@@ -62,7 +63,11 @@ function AppRoutes() {
     );
   }
 
-  if (!user) return <Auth />;
+  if (!user) {
+    // Check if on reset-password route
+    if (window.location.pathname === '/reset-password') return <ResetPassword />;
+    return <Auth />;
+  }
 
   return (
     <>
