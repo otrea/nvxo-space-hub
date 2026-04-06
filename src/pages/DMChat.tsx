@@ -55,6 +55,16 @@ export default function DMChat({ onCallUser }: DMChatProps) {
     supabase.from('profiles').select('*').eq('user_id', partnerId).single().then(({ data }) => {
       if (data) setPartner(data as unknown as Profile);
     });
+
+    // Realtime presence updates for partner
+    const presenceChannel = supabase
+      .channel(`partner-presence-${partnerId}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `user_id=eq.${partnerId}` }, (payload) => {
+        setPartner(payload.new as unknown as Profile);
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(presenceChannel); };
   }, [partnerId]);
 
   useEffect(() => {
