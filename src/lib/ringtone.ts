@@ -1,15 +1,20 @@
 // Generates a smooth minimalistic ringtone using Web Audio API
 let audioCtx: AudioContext | null = null;
-let oscillatorNode: OscillatorNode | null = null;
-let gainNode: GainNode | null = null;
 let intervalId: ReturnType<typeof setInterval> | null = null;
 
 export function startRingtone() {
   stopRingtone();
-  audioCtx = new AudioContext();
+  const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AudioCtx) return;
+  audioCtx = new AudioCtx();
+
+  // iOS requires resume() after a user gesture; callers trigger this from a gesture context
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
   
   const playTone = () => {
-    if (!audioCtx) return;
+    if (!audioCtx || audioCtx.state === 'closed') return;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     

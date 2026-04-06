@@ -56,6 +56,8 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
+    // Clean up any remote audio elements we appended
+    document.querySelectorAll('audio[data-webrtc-remote]').forEach(el => el.remove());
     setCallState('idle'); setIncomingCall(null); setRemotePartnerId(null); setDuration(0);
     setLocalStream(null); setRemoteStream(null); setCallType('voice');
     stateRef.current = 'idle';
@@ -69,12 +71,13 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   const getMedia = useCallback(async (type: CallType) => {
     try {
       const constraints: MediaStreamConstraints = { audio: true };
-      if (type === 'video') constraints.video = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+      if (type === 'video') constraints.video = { facingMode: 'user' };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       localStreamRef.current = stream;
       setLocalStream(stream);
       return true;
-    } catch {
+    } catch (err) {
+      console.error('[Call] getUserMedia error:', err);
       toast.error(type === 'video' ? 'Camera/microphone access denied' : 'Microphone access denied');
       return false;
     }
@@ -98,16 +101,23 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       }
     };
 
+    // Create a persistent audio element for remote audio (iOS compatible)
+    // iOS blocks new Audio() inside callbacks; reuse a single element
+    const remoteAudioEl = document.createElement('audio');
+    remoteAudioEl.autoplay = true;
+    (remoteAudioEl as any).playsInline = true;
+    remoteAudioEl.setAttribute('webkit-playsinline', 'true');
+    remoteAudioEl.setAttribute('data-webrtc-remote', 'true');
+    document.body.appendChild(remoteAudioEl);
+
     const remoteMs = new MediaStream();
     setRemoteStream(remoteMs);
     pc.ontrack = (e) => {
       e.streams[0].getTracks().forEach(track => remoteMs.addTrack(track));
       setRemoteStream(new MediaStream(remoteMs.getTracks()));
-      // Also play audio
-      const audio = new Audio();
-      audio.srcObject = new MediaStream(remoteMs.getAudioTracks());
-      audio.autoplay = true;
-      audio.play().catch(() => {});
+      // Set audio srcObject on the persistent element
+      remoteAudioEl.srcObject = new MediaStream(remoteMs.getAudioTracks());
+      remoteAudioEl.play().catch(() => {});
     };
 
     pc.onconnectionstatechange = () => {
