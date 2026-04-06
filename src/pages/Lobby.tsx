@@ -246,12 +246,14 @@ export default function Lobby() {
                   <MessageSquare size={18} /> Message
                 </button>
                 <button
+                  onClick={() => { setSelectedMember(null); navigate(`/dm/${selectedMember.user_id}`); setTimeout(() => { const el = document.querySelector('[data-call-btn]') as HTMLButtonElement; el?.click(); }, 500); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
                   <Phone size={18} />
                 </button>
                 <button
+                  onClick={() => { setSelectedMember(null); navigate(`/dm/${selectedMember.user_id}`); setTimeout(() => { const el = document.querySelector('[data-call-btn]') as HTMLButtonElement; el?.click(); }, 500); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
