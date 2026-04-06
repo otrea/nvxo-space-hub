@@ -32,8 +32,9 @@ function AppRoutes() {
   usePushNotifications(user?.id);
 
   const {
-    callState, incomingCall, remotePartnerId, duration,
-    callUser, acceptCall, declineCall, hangUp,
+    callState, callType, incomingCall, remotePartnerId, duration,
+    localStream, remoteStream,
+    callUser, acceptCall, declineCall, hangUp, toggleCamera, toggleMic,
   } = useWebRTCCall({
     userId: user?.id,
     userName: (profile as any)?.display_name,
@@ -71,6 +72,7 @@ function AppRoutes() {
             callerName={incomingCall.callerName}
             callerInitials={incomingCall.callerInitials}
             callerAvatar={incomingCall.callerAvatar}
+            callType={incomingCall.callType}
             onAccept={acceptCall}
             onDecline={declineCall}
           />
@@ -83,6 +85,11 @@ function AppRoutes() {
             duration={0}
             onHangUp={hangUp}
             isOutgoing
+            callType={callType}
+            localStream={localStream}
+            remoteStream={remoteStream}
+            onToggleCamera={toggleCamera}
+            onToggleMic={toggleMic}
           />
         )}
         {callState === 'connected' && callPartner && (
@@ -92,6 +99,11 @@ function AppRoutes() {
             partnerAvatar={callPartner.avatar_color}
             duration={duration}
             onHangUp={hangUp}
+            callType={callType}
+            localStream={localStream}
+            remoteStream={remoteStream}
+            onToggleCamera={toggleCamera}
+            onToggleMic={toggleMic}
           />
         )}
       </AnimatePresence>

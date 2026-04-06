@@ -3,16 +3,18 @@ import AvatarCircle from '@/components/AvatarCircle';
 import { motion } from 'framer-motion';
 import { useEffect } from 'react';
 import { startRingtone, stopRingtone } from '@/lib/ringtone';
+import type { CallType } from '@/hooks/useWebRTCCall';
 
 interface IncomingCallOverlayProps {
   callerName: string;
   callerInitials: string;
   callerAvatar: string;
+  callType?: CallType;
   onAccept: () => void;
   onDecline: () => void;
 }
 
-export default function IncomingCallOverlay({ callerName, callerInitials, callerAvatar, onAccept, onDecline }: IncomingCallOverlayProps) {
+export default function IncomingCallOverlay({ callerName, callerInitials, callerAvatar, callType = 'voice', onAccept, onDecline }: IncomingCallOverlayProps) {
   useEffect(() => {
     startRingtone();
     return () => stopRingtone();
@@ -31,7 +33,9 @@ export default function IncomingCallOverlay({ callerName, callerInitials, caller
           <AvatarCircle initials={callerInitials} colorClass={callerAvatar} size="xl" showStatus={false} />
         </div>
         <h2 className="text-xl font-bold" style={{ color: '#FFFFFF' }}>{callerName}</h2>
-        <p className="text-sm" style={{ color: '#9CA3AF' }}>Incoming voice call...</p>
+        <p className="text-sm" style={{ color: '#9CA3AF' }}>
+          {callType === 'video' ? 'Incoming video call...' : 'Incoming voice call...'}
+        </p>
       </div>
 
       <div className="flex items-center gap-12 mt-16">
