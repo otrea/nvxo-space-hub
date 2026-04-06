@@ -14,8 +14,10 @@ function getDmId(a: string, b: string) {
   return `dm-${[a, b].sort().join('-')}`;
 }
 
+import type { CallType } from '@/hooks/useWebRTCCall';
+
 interface DMChatProps {
-  onCallUser?: (partnerId: string) => void;
+  onCallUser?: (partnerId: string, type?: CallType) => void;
 }
 
 export default function DMChat({ onCallUser }: DMChatProps) {
