@@ -71,12 +71,13 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   const getMedia = useCallback(async (type: CallType) => {
     try {
       const constraints: MediaStreamConstraints = { audio: true };
-      if (type === 'video') constraints.video = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+      if (type === 'video') constraints.video = { facingMode: 'user' };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       localStreamRef.current = stream;
       setLocalStream(stream);
       return true;
-    } catch {
+    } catch (err) {
+      console.error('[Call] getUserMedia error:', err);
       toast.error(type === 'video' ? 'Camera/microphone access denied' : 'Microphone access denied');
       return false;
     }
