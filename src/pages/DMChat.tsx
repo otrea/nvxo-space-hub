@@ -198,8 +198,8 @@ export default function DMChat({ onCallUser }: DMChatProps) {
           return (
             <div key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'}`}>
               <MessageContextMenu message={msg} isSelf={isSelf} onEditStart={handleEditStart} onHide={handleHide} hiddenIds={hiddenIds}>
-                <div className={`max-w-[75%] w-fit ${isSelf ? 'bg-bubble-sent ml-auto' : 'bg-bubble-received'} rounded-2xl px-3 py-2`} style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}>
-                  <p className={`text-sm whitespace-pre-wrap ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`} style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}>{msg.content}</p>
+                <div className={`inline-block max-w-[75%] ${isSelf ? 'bg-bubble-sent' : 'bg-bubble-received'} rounded-2xl px-3 py-2`}>
+                  <p className={`text-sm whitespace-pre-wrap ${isSelf ? 'text-primary-foreground' : 'text-foreground'}`}>{msg.content}</p>
                   <p className="text-[9px] text-muted-foreground mt-1 text-right flex items-center justify-end gap-0.5">
                     {getRelativeTime(msg.created_at)}
                     {isSelf && <MessageTicks isRead={!!msg.read_at} />}
