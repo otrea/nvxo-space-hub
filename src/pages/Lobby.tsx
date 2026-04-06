@@ -68,11 +68,17 @@ export default function Lobby({ onCallUser }: LobbyProps) {
     fetchRooms();
     fetchRecent();
 
-    // Realtime presence
+    // Realtime presence + rooms
     const channel = supabase
       .channel('lobby-presence')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
         fetchOnline();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
+        fetchRooms();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+        fetchRecent();
       })
       .subscribe();
 

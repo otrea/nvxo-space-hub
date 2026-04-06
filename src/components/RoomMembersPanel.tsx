@@ -44,6 +44,15 @@ export default function RoomMembersPanel({ open, onClose, roomId, isAdmin }: Roo
   useEffect(() => {
     if (!open) return;
     fetchMembers();
+
+    const channel = supabase
+      .channel(`room-members-${roomId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${roomId}` }, () => {
+        fetchMembers();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
   }, [open, roomId]);
 
   const openAddPanel = async () => {

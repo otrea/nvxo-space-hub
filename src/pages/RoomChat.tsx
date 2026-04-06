@@ -86,6 +86,11 @@ export default function RoomChat() {
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `room_id=eq.${id}` }, (payload) => {
         setMessages(prev => prev.filter(m => m.id !== (payload.old as any).id));
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${id}` }, () => {
+        supabase.from('room_members').select('id', { count: 'exact', head: true }).eq('room_id', id).then(({ count }) => {
+          setMemberCount(count || 0);
+        });
+      })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
