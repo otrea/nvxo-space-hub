@@ -10,8 +10,10 @@ import CreateRoomModal from '@/components/CreateRoomModal';
 import SpeedDial from '@/components/SpeedDial';
 import { toast } from 'sonner';
 
+import type { CallType } from '@/hooks/useWebRTCCall';
+
 interface LobbyProps {
-  onCallUser?: (partnerId: string) => void;
+  onCallUser?: (partnerId: string, type?: CallType) => void;
 }
 
 export default function Lobby({ onCallUser }: LobbyProps) {
@@ -250,14 +252,14 @@ export default function Lobby({ onCallUser }: LobbyProps) {
                   <MessageSquare size={18} /> Message
                 </button>
                 <button
-                  onClick={() => { setSelectedMember(null); if (onCallUser) onCallUser(selectedMember.user_id); else navigate(`/dm/${selectedMember.user_id}`); }}
+                  onClick={() => { setSelectedMember(null); if (onCallUser) onCallUser(selectedMember.user_id, 'voice'); else navigate(`/dm/${selectedMember.user_id}`); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
                   <Phone size={18} />
                 </button>
                 <button
-                  onClick={() => { setSelectedMember(null); toast.info('Video calls coming soon'); }}
+                  onClick={() => { setSelectedMember(null); if (onCallUser) onCallUser(selectedMember.user_id, 'video'); else navigate(`/dm/${selectedMember.user_id}`); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
