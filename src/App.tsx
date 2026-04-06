@@ -97,7 +97,7 @@ function AppRoutes() {
       </AnimatePresence>
 
       <Routes>
-        <Route path="/" element={<AppLayout><Lobby /></AppLayout>} />
+        <Route path="/" element={<AppLayout><Lobby onCallUser={callUser} /></AppLayout>} />
         <Route path="/messages" element={<AppLayout><Messages /></AppLayout>} />
         <Route path="/room/:id" element={<AppLayout><RoomChat /></AppLayout>} />
         <Route path="/dm/:id" element={<AppLayout><DMChat onCallUser={callUser} /></AppLayout>} />

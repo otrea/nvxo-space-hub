@@ -10,7 +10,11 @@ import CreateRoomModal from '@/components/CreateRoomModal';
 import SpeedDial from '@/components/SpeedDial';
 import { toast } from 'sonner';
 
-export default function Lobby() {
+interface LobbyProps {
+  onCallUser?: (partnerId: string) => void;
+}
+
+export default function Lobby({ onCallUser }: LobbyProps) {
   const navigate = useNavigate();
   const { user, appRole } = useCurrentUser();
   const isAdmin = appRole === 'admin' || appRole === 'superadmin';
@@ -246,14 +250,14 @@ export default function Lobby() {
                   <MessageSquare size={18} /> Message
                 </button>
                 <button
-                  onClick={() => { setSelectedMember(null); navigate(`/dm/${selectedMember.user_id}`); setTimeout(() => { const el = document.querySelector('[data-call-btn]') as HTMLButtonElement; el?.click(); }, 500); }}
+                  onClick={() => { setSelectedMember(null); if (onCallUser) onCallUser(selectedMember.user_id); else navigate(`/dm/${selectedMember.user_id}`); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
                   <Phone size={18} />
                 </button>
                 <button
-                  onClick={() => { setSelectedMember(null); navigate(`/dm/${selectedMember.user_id}`); setTimeout(() => { const el = document.querySelector('[data-call-btn]') as HTMLButtonElement; el?.click(); }, 500); }}
+                  onClick={() => { setSelectedMember(null); if (onCallUser) onCallUser(selectedMember.user_id); else navigate(`/dm/${selectedMember.user_id}`); }}
                   disabled={!selectedMember.is_online}
                   className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium bg-muted text-foreground disabled:opacity-30"
                 >
