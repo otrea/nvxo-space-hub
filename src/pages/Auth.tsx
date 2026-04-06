@@ -114,6 +114,35 @@ export default function Auth() {
     }
   };
 
+  if (isForgot) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <div className="w-full max-w-sm space-y-6">
+          <div className="text-center space-y-2">
+            <h1 className="text-2xl font-bold text-primary tracking-tight">NVXO Spaces</h1>
+            <p className="text-muted-foreground text-sm">Enter your email to reset your password</p>
+          </div>
+          <form onSubmit={handleForgotPassword} className="space-y-3">
+            <input
+              type="email"
+              placeholder="Email"
+              value={forgotEmail}
+              onChange={e => setForgotEmail(e.target.value)}
+              required
+              className="w-full h-12 rounded-lg bg-muted px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary"
+            />
+            <Button type="submit" disabled={loading} className="w-full h-12">
+              {loading ? 'Sending...' : 'Send Reset Link'}
+            </Button>
+          </form>
+          <p className="text-center text-sm text-muted-foreground">
+            <button onClick={() => setIsForgot(false)} className="text-primary font-medium">Back to sign in</button>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-6">
@@ -182,6 +211,13 @@ export default function Auth() {
             minLength={6}
             className="w-full h-12 rounded-lg bg-muted px-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary"
           />
+          {!isSignUp && (
+            <div className="text-right">
+              <button type="button" onClick={() => setIsForgot(true)} className="text-xs text-primary font-medium">
+                Forgot password?
+              </button>
+            </div>
+          )}
           <Button type="submit" disabled={loading} className="w-full h-12">
             {isSignUp ? 'Create Account' : 'Sign In'}
           </Button>
