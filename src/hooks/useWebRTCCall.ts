@@ -47,6 +47,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stateRef = useRef<CallState>('idle');
   const iceCandidateBuffer = useRef<RTCIceCandidateInit[]>([]);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => { stateRef.current = callState; }, [callState]);
 
@@ -56,8 +57,12 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
-    // Clean up any remote audio elements we appended
-    document.querySelectorAll('audio[data-webrtc-remote]').forEach(el => el.remove());
+    // Clean up remote audio element
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = null;
+      remoteAudioRef.current.remove();
+      remoteAudioRef.current = null;
+    }
     setCallState('idle'); setIncomingCall(null); setRemotePartnerId(null); setDuration(0);
     setLocalStream(null); setRemoteStream(null); setCallType('voice');
     stateRef.current = 'idle';
@@ -90,6 +95,32 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     }
   }, []);
 
+  // Pre-create a reusable audio element on user gesture so iOS allows playback later
+  const ensureAudioElement = useCallback(() => {
+    if (remoteAudioRef.current) return remoteAudioRef.current;
+    const el = document.createElement('audio');
+    el.autoplay = true;
+    el.setAttribute('playsinline', 'true');
+    el.setAttribute('webkit-playsinline', 'true');
+    el.setAttribute('data-webrtc-remote', 'true');
+    // iOS: play a silent buffer during user gesture to "unlock" the element
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (AudioCtx) {
+      try {
+        const ctx = new AudioCtx();
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        ctx.close().catch(() => {});
+      } catch {}
+    }
+    document.body.appendChild(el);
+    remoteAudioRef.current = el;
+    return el;
+  }, []);
+
   const makePc = useCallback((channel: ReturnType<typeof supabase.channel>, partnerId: string) => {
     const pc = new RTCPeerConnection(ICE_SERVERS);
     pcRef.current = pc;
@@ -101,23 +132,21 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
       }
     };
 
-    // Create a persistent audio element for remote audio (iOS compatible)
-    // iOS blocks new Audio() inside callbacks; reuse a single element
-    const remoteAudioEl = document.createElement('audio');
-    remoteAudioEl.autoplay = true;
-    (remoteAudioEl as any).playsInline = true;
-    remoteAudioEl.setAttribute('webkit-playsinline', 'true');
-    remoteAudioEl.setAttribute('data-webrtc-remote', 'true');
-    document.body.appendChild(remoteAudioEl);
+    // Use the pre-unlocked audio element
+    const remoteAudioEl = ensureAudioElement();
 
     const remoteMs = new MediaStream();
     setRemoteStream(remoteMs);
     pc.ontrack = (e) => {
       e.streams[0].getTracks().forEach(track => remoteMs.addTrack(track));
       setRemoteStream(new MediaStream(remoteMs.getTracks()));
-      // Set audio srcObject on the persistent element
+      // Assign all tracks (not just audio) to the element — iOS needs srcObject set
       remoteAudioEl.srcObject = new MediaStream(remoteMs.getAudioTracks());
-      remoteAudioEl.play().catch(() => {});
+      remoteAudioEl.play().catch(() => {
+        // Retry on next user interaction
+        const retry = () => { remoteAudioEl.play().catch(() => {}); document.removeEventListener('touchstart', retry); };
+        document.addEventListener('touchstart', retry, { once: true });
+      });
     };
 
     pc.onconnectionstatechange = () => {
@@ -140,7 +169,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     });
 
     return pc;
-  }, [userId, cleanup]);
+  }, [userId, cleanup, ensureAudioElement]);
 
   // --- Initiate call ---
   const callUser = useCallback(async (partnerId: string, type: CallType = 'voice') => {
