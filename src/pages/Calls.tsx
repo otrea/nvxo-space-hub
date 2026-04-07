@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { getRelativeTime } from '@/data/mockData';
-import { Phone, Video, PhoneCallback } from 'lucide-react';
+import { Phone, Video } from 'lucide-react';
 import type { CallType } from '@/hooks/useWebRTCCall';
 
 const statusBadge = (status: string) => {
