@@ -58,15 +58,15 @@ export default function TeamManagement() {
   }
 
   const handleRoleChange = async (member: MemberWithRole, newRole: AppRole) => {
-    // Update in DB
+    // Upsert: insert or update on conflict
     const { error } = await supabase
       .from('user_roles')
-      .update({ role: newRole } as any)
-      .eq('user_id', member.user_id);
+      .upsert({ user_id: member.user_id, role: newRole } as any, { onConflict: 'user_id' });
 
     if (error) {
-      // May need to insert if no row exists
-      await supabase.from('user_roles').insert({ user_id: member.user_id, role: newRole } as any);
+      toast.error('Failed to update role');
+      console.error('Role upsert error:', error);
+      return;
     }
 
     setMembers(prev => prev.map(m => m.user_id === member.user_id ? { ...m, appRole: newRole } : m));
