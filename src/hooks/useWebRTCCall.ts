@@ -48,16 +48,31 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   const stateRef = useRef<CallState>('idle');
   const iceCandidateBuffer = useRef<RTCIceCandidateInit[]>([]);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const callRecordIdRef = useRef<string | null>(null);
+  const callStartTimeRef = useRef<number | null>(null);
 
   useEffect(() => { stateRef.current = callState; }, [callState]);
 
   const cleanup = useCallback(() => {
+    // Log call end to database
+    if (callRecordIdRef.current && callStartTimeRef.current) {
+      const elapsed = Math.floor((Date.now() - callStartTimeRef.current) / 1000);
+      const mm = Math.floor(elapsed / 60).toString().padStart(2, '0');
+      const ss = (elapsed % 60).toString().padStart(2, '0');
+      supabase.from('calls').update({ status: 'completed', duration: `${mm}:${ss}` })
+        .eq('id', callRecordIdRef.current).then(() => {});
+    } else if (callRecordIdRef.current) {
+      supabase.from('calls').update({ status: 'missed' })
+        .eq('id', callRecordIdRef.current).then(() => {});
+    }
+    callRecordIdRef.current = null;
+    callStartTimeRef.current = null;
+
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     pcRef.current?.close(); pcRef.current = null;
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
-    // Clean up remote audio element
     if (remoteAudioRef.current) {
       remoteAudioRef.current.srcObject = null;
       remoteAudioRef.current.remove();
@@ -179,6 +194,21 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     setCallType(type);
     setCallState('outgoing'); setRemotePartnerId(partnerId); stateRef.current = 'outgoing';
 
+    // Log call to database
+    supabase.from('profiles').select('display_name, avatar_color').eq('user_id', partnerId).single().then(({ data: partnerProfile }) => {
+      supabase.from('calls').insert({
+        caller_name: userName,
+        caller_avatar: userAvatar || '',
+        receiver_name: partnerProfile?.display_name || 'Unknown',
+        receiver_avatar: partnerProfile?.avatar_color || '',
+        call_type: type,
+        status: 'ongoing',
+        participants: [userId, partnerId],
+      }).select('id').single().then(({ data: callRow }) => {
+        if (callRow) callRecordIdRef.current = callRow.id;
+      });
+    });
+
     supabase.functions.invoke('send-push', {
       body: {
         recipientUserId: partnerId,
@@ -198,6 +228,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
         await flushIceBuffer(pc);
         setCallState('connected'); stateRef.current = 'connected'; startTimer();
+        callStartTimeRef.current = Date.now();
       }
     });
     channel.on('broadcast', { event: 'call_decline' }, ({ payload }) => {
@@ -258,6 +289,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
           await pc.setLocalDescription(answer);
           channel.send({ type: 'broadcast', event: 'call_answer', payload: { sdp: answer, senderId: userId } });
           setCallState('connected'); stateRef.current = 'connected'; setRemotePartnerId(partnerId); startTimer();
+          callStartTimeRef.current = Date.now();
         }
       })();
     });

@@ -1,4 +1,4 @@
-import { PhoneOff, Mic, MicOff, Video, VideoOff } from 'lucide-react';
+import { PhoneOff, Mic, MicOff, Video, VideoOff, Volume2, VolumeOff } from 'lucide-react';
 import AvatarCircle from '@/components/AvatarCircle';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
@@ -32,6 +32,7 @@ export default function ActiveCallOverlay({
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const [micOn, setMicOn] = useState(true);
+  const [speakerOn, setSpeakerOn] = useState(true);
 
   useEffect(() => {
     if (isOutgoing) {
@@ -61,6 +62,21 @@ export default function ActiveCallOverlay({
   const handleToggleMic = () => {
     onToggleMic?.();
     setMicOn(!micOn);
+  };
+
+  const handleToggleSpeaker = () => {
+    const audioEl = document.querySelector('audio[data-webrtc-remote]') as HTMLAudioElement | null;
+    if (!audioEl) return;
+    const nextSpeaker = !speakerOn;
+    const el = audioEl as any;
+    if (typeof el.setSinkId === 'function') {
+      el.setSinkId(nextSpeaker ? '' : 'communications').catch(() => {
+        audioEl.volume = nextSpeaker ? 1 : 0.15;
+      });
+    } else {
+      audioEl.volume = nextSpeaker ? 1 : 0.15;
+    }
+    setSpeakerOn(nextSpeaker);
   };
 
   return (
@@ -122,7 +138,15 @@ export default function ActiveCallOverlay({
       )}
 
       {/* Controls */}
-      <div className="flex items-center justify-center gap-6 px-4 py-6 shrink-0">
+      <div className="flex items-center justify-center gap-5 px-4 py-6 shrink-0">
+        <button
+          onClick={handleToggleSpeaker}
+          className="w-14 h-14 rounded-full flex items-center justify-center"
+          style={{ background: speakerOn ? 'rgba(88,249,176,0.15)' : '#374151' }}
+        >
+          {speakerOn ? <Volume2 size={22} style={{ color: '#58F9B0' }} /> : <VolumeOff size={22} style={{ color: '#9CA3AF' }} />}
+        </button>
+
         <button
           onClick={handleToggleMic}
           className="w-14 h-14 rounded-full flex items-center justify-center"
