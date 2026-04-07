@@ -1,4 +1,4 @@
-import { PhoneOff, Mic, MicOff, Video, VideoOff } from 'lucide-react';
+import { PhoneOff, Mic, MicOff, Video, VideoOff, Volume2, VolumeOff } from 'lucide-react';
 import AvatarCircle from '@/components/AvatarCircle';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
@@ -32,6 +32,7 @@ export default function ActiveCallOverlay({
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const [micOn, setMicOn] = useState(true);
+  const [speakerOn, setSpeakerOn] = useState(true);
 
   useEffect(() => {
     if (isOutgoing) {
@@ -61,6 +62,28 @@ export default function ActiveCallOverlay({
   const handleToggleMic = () => {
     onToggleMic?.();
     setMicOn(!micOn);
+  };
+
+  const handleToggleSpeaker = () => {
+    // Toggle speaker/earpiece by setting audio output or muting remote audio
+    const audioEl = document.querySelector('audio[data-webrtc-remote]') as HTMLAudioElement | null;
+    if (audioEl) {
+      // Try setSinkId for devices that support it (speaker vs earpiece)
+      if ('setSinkId' in audioEl) {
+        const nextSpeaker = !speakerOn;
+        // Default '' = speaker, 'communications' hints earpiece on supported devices
+        (audioEl as any).setSinkId(nextSpeaker ? '' : 'communications').catch(() => {
+          // Fallback: just toggle volume
+          audioEl.volume = nextSpeaker ? 1 : 0.15;
+        });
+        setSpeakerOn(nextSpeaker);
+      } else {
+        // Fallback for iOS Safari: toggle volume between loud and quiet
+        const nextSpeaker = !speakerOn;
+        audioEl.volume = nextSpeaker ? 1 : 0.15;
+        setSpeakerOn(nextSpeaker);
+      }
+    }
   };
 
   return (
