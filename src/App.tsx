@@ -133,7 +133,7 @@ function AppRoutes() {
         <Route path="/room/:id" element={<AppLayout missedCallsCount={missedCallsCount}><RoomChat /></AppLayout>} />
         <Route path="/dm/:id" element={<AppLayout missedCallsCount={missedCallsCount}><DMChat onCallUser={callUser} /></AppLayout>} />
         <Route path="/files" element={<AppLayout missedCallsCount={missedCallsCount}><Files /></AppLayout>} />
-        <Route path="/calls" element={<AppLayout missedCallsCount={missedCallsCount}><Calls /></AppLayout>} />
+        <Route path="/calls" element={<AppLayout missedCallsCount={missedCallsCount}><Calls onCallUser={callUser} /></AppLayout>} />
         <Route path="/profile" element={<AppLayout missedCallsCount={missedCallsCount}><Profile /></AppLayout>} />
         <Route path="/settings" element={<AppLayout missedCallsCount={missedCallsCount}><SettingsPage /></AppLayout>} />
         <Route path="/team-management" element={<AppLayout missedCallsCount={missedCallsCount}><TeamManagement /></AppLayout>} />
