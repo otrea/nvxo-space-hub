@@ -48,6 +48,8 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   const stateRef = useRef<CallState>('idle');
   const iceCandidateBuffer = useRef<RTCIceCandidateInit[]>([]);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const callRecordIdRef = useRef<string | null>(null);
+  const callStartTimeRef = useRef<number | null>(null);
 
   useEffect(() => { stateRef.current = callState; }, [callState]);
 
