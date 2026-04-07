@@ -22,7 +22,7 @@ import SettingsPage from "@/pages/Settings";
 import TeamManagement from "@/pages/TeamManagement";
 import NotFound from "@/pages/NotFound";
 import { AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Profile as ProfileType } from "@/data/mockData";
 
