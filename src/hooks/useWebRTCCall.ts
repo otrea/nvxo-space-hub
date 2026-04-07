@@ -96,7 +96,6 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   }, []);
 
   // Pre-create a reusable audio element on user gesture so iOS allows playback later
-  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const ensureAudioElement = useCallback(() => {
     if (remoteAudioRef.current) return remoteAudioRef.current;
     const el = document.createElement('audio');
