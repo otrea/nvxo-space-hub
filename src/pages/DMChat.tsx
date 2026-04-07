@@ -7,6 +7,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useCurrentUser } from '@/hooks/useProfile';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
+import { useTypingIndicator } from '@/hooks/useTypingIndicator';
 import MessageTicks from '@/components/MessageTicks';
 import MessageContextMenu from '@/components/MessageContextMenu';
 
@@ -49,6 +50,7 @@ export default function DMChat({ onCallUser }: DMChatProps) {
   }, [user, profile, dmId]);
 
   const { recording, toggleRecording } = useVoiceRecorder({ userId: user?.id, onRecorded: onVoiceRecorded });
+  const { isPartnerTyping, broadcastTyping } = useTypingIndicator(dmId, user?.id);
 
   useEffect(() => {
     if (!partnerId) return;
@@ -221,6 +223,18 @@ export default function DMChat({ onCallUser }: DMChatProps) {
         })}
       </div>
 
+      {/* Typing indicator */}
+      {isPartnerTyping && (
+        <div className="px-4 py-1.5 text-xs text-muted-foreground italic flex items-center gap-1.5">
+          <span className="flex gap-0.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:0ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:150ms]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:300ms]" />
+          </span>
+          {partner?.display_name} is typing…
+        </div>
+      )}
+
       {/* Edit banner */}
       {editingMsg && (
         <div className="flex items-center gap-2 px-3 py-1.5 border-t border-border bg-muted/50 text-xs text-muted-foreground">
@@ -235,7 +249,7 @@ export default function DMChat({ onCallUser }: DMChatProps) {
         <input
           ref={messageInputRef}
           value={input}
-          onChange={e => setInput(e.target.value)}
+          onChange={e => { setInput(e.target.value); broadcastTyping(); }}
           onKeyDown={e => e.key === 'Enter' && sendMessage()}
           placeholder={editingMsg ? 'Edit message…' : 'Message...'}
           className="flex-1 bg-muted rounded-full px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none"
