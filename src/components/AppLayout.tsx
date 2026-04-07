@@ -13,9 +13,10 @@ const tabs = [
 
 interface AppLayoutProps {
   children: ReactNode;
+  missedCallsCount?: number;
 }
 
-export default function AppLayout({ children }: AppLayoutProps) {
+export default function AppLayout({ children, missedCallsCount = 0 }: AppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -50,10 +51,17 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 onClick={() => navigate(tab.path)}
                 className="flex flex-col items-center gap-0.5 relative px-3 py-1"
               >
-                <tab.icon
-                  size={20}
-                  className={active ? 'text-secondary' : 'text-muted-foreground'}
-                />
+                <div className="relative">
+                  <tab.icon
+                    size={20}
+                    className={active ? 'text-secondary' : 'text-muted-foreground'}
+                  />
+                  {tab.path === '/calls' && missedCallsCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold">
+                      {missedCallsCount > 99 ? '99+' : missedCallsCount}
+                    </span>
+                  )}
+                </div>
                 <span className={`text-[10px] font-medium ${active ? 'text-secondary' : 'text-muted-foreground'}`}>
                   {tab.label}
                 </span>

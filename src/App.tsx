@@ -22,7 +22,7 @@ import SettingsPage from "@/pages/Settings";
 import TeamManagement from "@/pages/TeamManagement";
 import NotFound from "@/pages/NotFound";
 import { AnimatePresence } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Profile as ProfileType } from "@/data/mockData";
 
@@ -42,6 +42,20 @@ function AppRoutes() {
     userAvatar: (profile as any)?.avatar_color,
     userInitials: (profile as any)?.initials,
   });
+
+  // Missed calls badge count
+  const [missedCallsCount, setMissedCallsCount] = useState(0);
+  const fetchMissedCalls = useCallback(async () => {
+    if (!user?.id) return;
+    const { count } = await supabase
+      .from('calls')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'missed')
+      .contains('participants', [user.id]);
+    setMissedCallsCount(count || 0);
+  }, [user?.id]);
+
+  useEffect(() => { fetchMissedCalls(); }, [fetchMissedCalls]);
 
   // Fetch partner profile for active/outgoing calls
   const [callPartner, setCallPartner] = useState<ProfileType | null>(null);
@@ -114,15 +128,15 @@ function AppRoutes() {
       </AnimatePresence>
 
       <Routes>
-        <Route path="/" element={<AppLayout><Lobby onCallUser={callUser} /></AppLayout>} />
-        <Route path="/messages" element={<AppLayout><Messages /></AppLayout>} />
-        <Route path="/room/:id" element={<AppLayout><RoomChat /></AppLayout>} />
-        <Route path="/dm/:id" element={<AppLayout><DMChat onCallUser={callUser} /></AppLayout>} />
-        <Route path="/files" element={<AppLayout><Files /></AppLayout>} />
-        <Route path="/calls" element={<AppLayout><Calls /></AppLayout>} />
-        <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
-        <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
-        <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
+        <Route path="/" element={<AppLayout missedCallsCount={missedCallsCount}><Lobby onCallUser={callUser} /></AppLayout>} />
+        <Route path="/messages" element={<AppLayout missedCallsCount={missedCallsCount}><Messages /></AppLayout>} />
+        <Route path="/room/:id" element={<AppLayout missedCallsCount={missedCallsCount}><RoomChat /></AppLayout>} />
+        <Route path="/dm/:id" element={<AppLayout missedCallsCount={missedCallsCount}><DMChat onCallUser={callUser} /></AppLayout>} />
+        <Route path="/files" element={<AppLayout missedCallsCount={missedCallsCount}><Files /></AppLayout>} />
+        <Route path="/calls" element={<AppLayout missedCallsCount={missedCallsCount}><Calls /></AppLayout>} />
+        <Route path="/profile" element={<AppLayout missedCallsCount={missedCallsCount}><Profile /></AppLayout>} />
+        <Route path="/settings" element={<AppLayout missedCallsCount={missedCallsCount}><SettingsPage /></AppLayout>} />
+        <Route path="/team-management" element={<AppLayout missedCallsCount={missedCallsCount}><TeamManagement /></AppLayout>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
