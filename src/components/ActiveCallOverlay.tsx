@@ -65,25 +65,18 @@ export default function ActiveCallOverlay({
   };
 
   const handleToggleSpeaker = () => {
-    // Toggle speaker/earpiece by setting audio output or muting remote audio
     const audioEl = document.querySelector('audio[data-webrtc-remote]') as HTMLAudioElement | null;
-    if (audioEl) {
-      // Try setSinkId for devices that support it (speaker vs earpiece)
-      if ('setSinkId' in audioEl) {
-        const nextSpeaker = !speakerOn;
-        // Default '' = speaker, 'communications' hints earpiece on supported devices
-        (audioEl as any).setSinkId(nextSpeaker ? '' : 'communications').catch(() => {
-          // Fallback: just toggle volume
-          audioEl.volume = nextSpeaker ? 1 : 0.15;
-        });
-        setSpeakerOn(nextSpeaker);
-      } else {
-        // Fallback for iOS Safari: toggle volume between loud and quiet
-        const nextSpeaker = !speakerOn;
+    if (!audioEl) return;
+    const nextSpeaker = !speakerOn;
+    const el = audioEl as any;
+    if (typeof el.setSinkId === 'function') {
+      el.setSinkId(nextSpeaker ? '' : 'communications').catch(() => {
         audioEl.volume = nextSpeaker ? 1 : 0.15;
-        setSpeakerOn(nextSpeaker);
-      }
+      });
+    } else {
+      audioEl.volume = nextSpeaker ? 1 : 0.15;
     }
+    setSpeakerOn(nextSpeaker);
   };
 
   return (
