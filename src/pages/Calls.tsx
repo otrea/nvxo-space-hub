@@ -8,7 +8,7 @@ import type { CallType } from '@/hooks/useWebRTCCall';
 const statusBadge = (status: string) => {
   switch (status) {
     case 'completed': return <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary/20 text-secondary font-medium">Completed</span>;
-    case 'missed': return <span className="text-[10px] px-2 py-0.5 rounded-full bg-destructive/20 text-destructive font-medium">Missed</span>;
+    case 'missed': return <span className="text-[10px] px-2 py-0.5 rounded-full bg-destructive/20 text-destructive font-medium">Unanswered</span>;
     case 'ongoing': return <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/20 text-primary font-medium">Ongoing</span>;
     default: return null;
   }
