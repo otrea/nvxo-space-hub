@@ -110,6 +110,7 @@ export function useAuth() {
             .update({ is_online: true, last_seen: new Date().toISOString() } as any)
             .eq('user_id', u.id)
             .then(() => {});
+          startHeartbeat(u.id);
         } finally {
           fetchingRef.current = false;
         }
@@ -198,8 +199,10 @@ export function useAuth() {
 
     return () => {
       clearTimeout(timeout);
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
       subscription.unsubscribe();
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
