@@ -169,7 +169,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     });
 
     return pc;
-  }, [userId, cleanup]);
+  }, [userId, cleanup, ensureAudioElement]);
 
   // --- Initiate call ---
   const callUser = useCallback(async (partnerId: string, type: CallType = 'voice') => {
