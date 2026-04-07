@@ -194,6 +194,21 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     setCallType(type);
     setCallState('outgoing'); setRemotePartnerId(partnerId); stateRef.current = 'outgoing';
 
+    // Log call to database
+    supabase.from('profiles').select('display_name, avatar_color').eq('user_id', partnerId).single().then(({ data: partnerProfile }) => {
+      supabase.from('calls').insert({
+        caller_name: userName,
+        caller_avatar: userAvatar || '',
+        receiver_name: partnerProfile?.display_name || 'Unknown',
+        receiver_avatar: partnerProfile?.avatar_color || '',
+        call_type: type,
+        status: 'ongoing',
+        participants: [userId, partnerId],
+      }).select('id').single().then(({ data: callRow }) => {
+        if (callRow) callRecordIdRef.current = callRow.id;
+      });
+    });
+
     supabase.functions.invoke('send-push', {
       body: {
         recipientUserId: partnerId,
@@ -213,6 +228,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
         await flushIceBuffer(pc);
         setCallState('connected'); stateRef.current = 'connected'; startTimer();
+        callStartTimeRef.current = Date.now();
       }
     });
     channel.on('broadcast', { event: 'call_decline' }, ({ payload }) => {
