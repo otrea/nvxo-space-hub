@@ -110,6 +110,7 @@ export function useAuth() {
             .update({ is_online: true, last_seen: new Date().toISOString() } as any)
             .eq('user_id', u.id)
             .then(() => {});
+          startHeartbeat(u.id);
         } finally {
           fetchingRef.current = false;
         }
@@ -144,24 +145,64 @@ export function useAuth() {
 
     initAuth();
 
+    // Heartbeat: update last_seen every 30s so stale users can be detected
+    let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+    const startHeartbeat = (uid: string) => {
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        supabase
+          .from('profiles')
+          .update({ is_online: true, last_seen: new Date().toISOString() } as any)
+          .eq('user_id', uid)
+          .then(() => {});
+      }, 30000); // every 30 seconds
+    };
+
     const handleBeforeUnload = () => {
-      // Read user from state at unload time via closure won't work reliably,
-      // so we use a best-effort approach with the current session
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        const uid = session?.user?.id;
-        if (uid) {
-          const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/profiles?user_id=eq.${uid}`;
-          const body = JSON.stringify({ is_online: false, last_seen: new Date().toISOString() });
-          navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
-        }
-      });
+      const uid = user?.id;
+      if (uid) {
+        const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/profiles?user_id=eq.${uid}`;
+        const headers = new Headers({
+          'Content-Type': 'application/json',
+          'apikey': import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          'Prefer': 'return=minimal',
+        });
+        const body = JSON.stringify({ is_online: false, last_seen: new Date().toISOString() });
+        // sendBeacon doesn't support headers, so use fetch with keepalive
+        fetch(url, { method: 'PATCH', headers, body, keepalive: true }).catch(() => {});
+      }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
 
+    // Also handle visibility change (mobile: tab hidden = app backgrounded)
+    const handleVisibilityChange = () => {
+      const uid = user?.id;
+      if (!uid) return;
+      if (document.visibilityState === 'hidden') {
+        supabase
+          .from('profiles')
+          .update({ is_online: false, last_seen: new Date().toISOString() } as any)
+          .eq('user_id', uid)
+          .then(() => {});
+        if (heartbeatInterval) clearInterval(heartbeatInterval);
+      } else {
+        supabase
+          .from('profiles')
+          .update({ is_online: true, last_seen: new Date().toISOString() } as any)
+          .eq('user_id', uid)
+          .then(() => {});
+        startHeartbeat(uid);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       clearTimeout(timeout);
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
       subscription.unsubscribe();
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
