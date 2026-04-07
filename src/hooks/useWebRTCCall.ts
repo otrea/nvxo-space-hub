@@ -289,6 +289,7 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
           await pc.setLocalDescription(answer);
           channel.send({ type: 'broadcast', event: 'call_answer', payload: { sdp: answer, senderId: userId } });
           setCallState('connected'); stateRef.current = 'connected'; setRemotePartnerId(partnerId); startTimer();
+          callStartTimeRef.current = Date.now();
         }
       })();
     });
