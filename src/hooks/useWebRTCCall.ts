@@ -54,12 +54,25 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
   useEffect(() => { stateRef.current = callState; }, [callState]);
 
   const cleanup = useCallback(() => {
+    // Log call end to database
+    if (callRecordIdRef.current && callStartTimeRef.current) {
+      const elapsed = Math.floor((Date.now() - callStartTimeRef.current) / 1000);
+      const mm = Math.floor(elapsed / 60).toString().padStart(2, '0');
+      const ss = (elapsed % 60).toString().padStart(2, '0');
+      supabase.from('calls').update({ status: 'completed', duration: `${mm}:${ss}` })
+        .eq('id', callRecordIdRef.current).then(() => {});
+    } else if (callRecordIdRef.current) {
+      supabase.from('calls').update({ status: 'missed' })
+        .eq('id', callRecordIdRef.current).then(() => {});
+    }
+    callRecordIdRef.current = null;
+    callStartTimeRef.current = null;
+
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     pcRef.current?.close(); pcRef.current = null;
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
-    // Clean up remote audio element
     if (remoteAudioRef.current) {
       remoteAudioRef.current.srcObject = null;
       remoteAudioRef.current.remove();
