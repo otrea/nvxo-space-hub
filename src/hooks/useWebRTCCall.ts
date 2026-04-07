@@ -56,8 +56,12 @@ export function useWebRTCCall({ userId, userName, userAvatar, userInitials }: Us
     localStreamRef.current?.getTracks().forEach(t => t.stop()); localStreamRef.current = null;
     if (channelRef.current) { supabase.removeChannel(channelRef.current); channelRef.current = null; }
     iceCandidateBuffer.current = [];
-    // Clean up any remote audio elements we appended
-    document.querySelectorAll('audio[data-webrtc-remote]').forEach(el => el.remove());
+    // Clean up remote audio element
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = null;
+      remoteAudioRef.current.remove();
+      remoteAudioRef.current = null;
+    }
     setCallState('idle'); setIncomingCall(null); setRemotePartnerId(null); setDuration(0);
     setLocalStream(null); setRemoteStream(null); setCallType('voice');
     stateRef.current = 'idle';
