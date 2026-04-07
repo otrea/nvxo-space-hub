@@ -134,9 +134,9 @@ function AppRoutes() {
         <Route path="/dm/:id" element={<AppLayout missedCallsCount={missedCallsCount}><DMChat onCallUser={callUser} /></AppLayout>} />
         <Route path="/files" element={<AppLayout missedCallsCount={missedCallsCount}><Files /></AppLayout>} />
         <Route path="/calls" element={<AppLayout missedCallsCount={missedCallsCount}><Calls /></AppLayout>} />
-        <Route path="/profile" element={<AppLayout><Profile /></AppLayout>} />
-        <Route path="/settings" element={<AppLayout><SettingsPage /></AppLayout>} />
-        <Route path="/team-management" element={<AppLayout><TeamManagement /></AppLayout>} />
+        <Route path="/profile" element={<AppLayout missedCallsCount={missedCallsCount}><Profile /></AppLayout>} />
+        <Route path="/settings" element={<AppLayout missedCallsCount={missedCallsCount}><SettingsPage /></AppLayout>} />
+        <Route path="/team-management" element={<AppLayout missedCallsCount={missedCallsCount}><TeamManagement /></AppLayout>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </>
