@@ -48,6 +48,7 @@ export default function SettingsPage() {
   const [notifCalls, setNotifCalls] = useState(true);
   const [notifMissed, setNotifMissed] = useState(true);
   const [notifPush, setNotifPush] = useState(true);
+  const [testingPush, setTestingPush] = useState(false);
 
   const [fontSize, setFontSize] = useState<typeof fontSizes[number]>('Medium');
   const [density, setDensity] = useState<typeof densities[number]>('Comfortable');
@@ -100,6 +101,39 @@ export default function SettingsPage() {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) toast.error(error.message);
     else { toast.success('Password updated'); setPasswordModalOpen(false); }
+  };
+
+  const testPushNotification = async () => {
+    if (!user) return;
+    setTestingPush(true);
+    try {
+      // First ensure permission is requested via user gesture
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        toast.error('Notification permission denied');
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke('send-push', {
+        body: {
+          recipientUserId: user.id,
+          title: 'Test Notification',
+          body: 'This is a test notification from your settings.',
+        },
+      });
+
+      if (error) throw error;
+      if (data?.skipped) {
+        toast.error('Push skipped: ' + data.reason);
+      } else {
+        toast.success('Test notification sent!');
+      }
+    } catch (err: any) {
+      console.error('Test push failed:', err);
+      toast.error('Failed to send test push');
+    } finally {
+      setTestingPush(false);
+    }
   };
 
   const Toggle = ({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) => (
@@ -189,6 +223,13 @@ export default function SettingsPage() {
               <Toggle value={item.value} onChange={item.onChange} />
             </div>
           ))}
+          <button
+            onClick={testPushNotification}
+            disabled={testingPush}
+            className="w-full mt-2 py-2 px-4 rounded-lg bg-muted text-xs font-medium text-foreground hover:bg-muted/80 transition-colors disabled:opacity-50"
+          >
+            {testingPush ? 'Sending...' : 'Test Push Notification'}
+          </button>
         </section>
 
         {/* APPEARANCE */}
