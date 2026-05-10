@@ -2,14 +2,15 @@
 importScripts('https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js');
 
-// Note: In production, these should be replaced with actual values or injected during build
+// Note: Files in /public are static. You must manually update these placeholders
+// with your actual Firebase config values for background notifications to work.
 firebase.initializeApp({
-  apiKey: 'REPLACE_WITH_VITE_FIREBASE_API_KEY',
+  apiKey: 'YOUR_FIREBASE_API_KEY',
   authDomain: 'nvxo-spaces-92ab0.firebaseapp.com',
   projectId: 'nvxo-spaces-92ab0',
   storageBucket: 'nvxo-spaces-92ab0.firebasestorage.app',
   messagingSenderId: '632374357439',
-  appId: 'REPLACE_WITH_VITE_FIREBASE_APP_ID',
+  appId: 'YOUR_FIREBASE_APP_ID',
 });
 
 const messaging = firebase.messaging();
